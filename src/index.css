@@ -1,0 +1,703 @@
+/* Self-hosted OFL fonts (Noto Kufi Arabic + Work Sans) */
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/CSRk4ydQnPyaDxEXLFF6LZVLKrodrOYFFlKp.woff2) format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/CSRk4ydQnPyaDxEXLFF6LZVLKrodrJ8FFlKp.woff2) format('woff2');
+  unicode-range: U+0302-0303, U+0305, U+0307-0308, U+0310, U+0312, U+0315, U+031A, U+0326-0327, U+032C, U+032F-0330, U+0332-0333, U+0338, U+033A, U+0346, U+034D, U+0391-03A1, U+03A3-03A9, U+03B1-03C9, U+03D1, U+03D5-03D6, U+03F0-03F1, U+03F4-03F5, U+2016-2017, U+2034-2038, U+203C, U+2040, U+2043, U+2047, U+2050, U+2057, U+205F, U+2070-2071, U+2074-209F, U+20D0-20DC, U+20E1, U+20E5-20EF, U+2100-2112, U+2114-2115, U+2117-2121, U+2123-214F, U+2190, U+2192, U+2194-21AE, U+21B0-21E5, U+21F1-21F2, U+21F4-2211, U+2213-2214, U+2216-22FF, U+2308-230B, U+2310, U+2319, U+231C-2321, U+2336-237A, U+237C, U+2395, U+239B-23B7, U+23D0, U+23DC-23E1, U+2474-2475, U+25AF, U+25B3, U+25B7, U+25BD, U+25C1, U+25CA, U+25CC, U+25FB, U+266D-266F, U+27C0-27FF, U+2900-2AFF, U+2B0E-2B11, U+2B30-2B4C, U+2BFE, U+3030, U+FF5B, U+FF5D, U+1D400-1D7FF, U+1EE00-1EEFF;
+}
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/CSRk4ydQnPyaDxEXLFF6LZVLKrodrI0FFlKp.woff2) format('woff2');
+  unicode-range: U+0001-000C, U+000E-001F, U+007F-009F, U+20DD-20E0, U+20E2-20E4, U+2150-218F, U+2190, U+2192, U+2194-2199, U+21AF, U+21E6-21F0, U+21F3, U+2218-2219, U+2299, U+22C4-22C6, U+2300-243F, U+2440-244A, U+2460-24FF, U+25A0-27BF, U+2800-28FF, U+2921-2922, U+2981, U+29BF, U+29EB, U+2B00-2BFF, U+4DC0-4DFF, U+FFF9-FFFB, U+10140-1018E, U+10190-1019C, U+101A0, U+101D0-101FD, U+102E0-102FB, U+10E60-10E7E, U+1D2C0-1D2D3, U+1D2E0-1D37F, U+1F000-1F0FF, U+1F100-1F1AE, U+1F1E6-1F1FF;
+}
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/CSRk4ydQnPyaDxEXLFF6LZVLKrodrO0FFlKp.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(/fonts/CSRk4ydQnPyaDxEXLFF6LZVLKrodrOMFFg.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Work Sans';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url(/fonts/QGYsz_wNahGAdqQ43Rh_c6Dpp_k.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: 'Work Sans';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url(/fonts/QGYsz_wNahGAdqQ43Rh_cqDpp_k.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Work Sans';
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url(/fonts/QGYsz_wNahGAdqQ43Rh_fKDp.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --animate-capitaine-bounce-in: capitaine-bounce-in 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-capitaine-soft-bounce: capitaine-soft-bounce 2.2s ease-in-out infinite;
+  --animate-capitaine-mobile-pulse: capitaine-mobile-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes capitaine-bounce-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.015);
+  }
+  80% {
+    transform: translateY(2px) scale(0.995);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes capitaine-soft-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes capitaine-mobile-pulse {
+  0%,
+  100% {
+    box-shadow: 0 10px 15px -3px rgba(13, 148, 136, 0.2), 0 0 0 0 rgba(13, 148, 136, 0.36);
+  }
+  50% {
+    box-shadow: 0 12px 20px -4px rgba(13, 148, 136, 0.26), 0 0 0 9px rgba(13, 148, 136, 0);
+  }
+}
+
+@keyframes capitaine-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes splash-mascot-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.86);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splash-mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes splash-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splash-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.splash-mascot-anim {
+  animation:
+    splash-mascot-enter 0.68s cubic-bezier(0.22, 1, 0.36, 1) both,
+    splash-mascot-float 3.2s ease-in-out 0.68s infinite;
+  will-change: transform, opacity;
+}
+
+.splash-fade-up-anim {
+  animation: splash-fade-up 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  will-change: transform, opacity;
+}
+
+.splash-orbit-cw {
+  animation: splash-orbit-cw 44s linear infinite;
+  will-change: transform;
+}
+
+.splash-orbit-ccw {
+  animation: splash-orbit-ccw 30s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-mascot-anim,
+  .splash-fade-up-anim,
+  .splash-orbit-cw,
+  .splash-orbit-ccw {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer base {
+  :root {
+    --font-sans: 'Noto Kufi Arabic', 'Work Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html[data-font-scale="lg"] {
+    font-size: 17.5px;
+  }
+
+  html[data-font-scale="xl"] {
+    font-size: 19px;
+  }
+
+  body {
+    font-feature-settings: "tnum" on;
+    overflow-x: hidden;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Subtle horizontal scroll container without noisy scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ============================================================================
+ * Night Owl Focus Mode (وضع التركيز الليلي)
+ * Gently dims the viewport (z-[35]) ONLY when an active study card is on screen,
+ * keeping top header (z-40), navigation controls (z-[42]), and active cards (z-45)
+ * crisp, high-contrast, and 100% readable in both OLED and Warm Amber presets.
+ * ========================================================================== */
+html[data-night-owl="true"],
+html[data-night-owl="true"] body {
+  background-color: #060911;
+}
+
+/* Keep clear breathing room below the active card above the floating Night Owl control strip */
+html[data-night-owl="true"] main {
+  padding-bottom: 6.5rem;
+}
+
+/* Keep top breadcrumb bar & Manhadjiya step tabs cleanly readable above the ambient backdrop */
+html[data-night-owl="true"] [data-testid="guided-breadcrumb-bar"],
+html[data-night-owl="true"] [data-testid="manhadjiya-compact-tabs"],
+html[data-night-owl="true"] [data-testid="manhadjiya-toggle-scope-btn"] {
+  position: relative;
+  z-index: 42;
+}
+
+html[data-night-owl="true"] [data-night-owl-card="true"] {
+  position: relative;
+  z-index: 45;
+  background-color: #0f172a;
+  border-color: rgba(45, 212, 191, 0.34);
+  box-shadow:
+    0 0 0 1px rgba(45, 212, 191, 0.16),
+    0 18px 48px rgba(0, 0, 0, 0.72);
+  transition: box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease;
+}
+
+html[data-night-owl="true"][data-night-owl-warmth="amber"] [data-night-owl-card="true"] {
+  background-color: #16130e;
+  border-color: rgba(245, 158, 11, 0.38);
+  box-shadow:
+    0 0 0 1px rgba(245, 158, 11, 0.18),
+    0 18px 48px rgba(0, 0, 0, 0.76);
+}
+
+/* Keep scientific plates / diagrams bright enough to read cleanly at night */
+html[data-night-owl="true"] [data-night-owl-card="true"] img {
+  filter: brightness(0.94) contrast(1.02);
+}
+
+html[data-night-owl="true"][data-night-owl-warmth="amber"] [data-night-owl-card="true"] img {
+  filter: sepia(0.1) brightness(0.93) contrast(1.02);
+}
+
+/* Ensure modals and drawers always float cleanly above Night Owl backdrop (z-[35]) & card (z-45) */
+html[data-night-owl="true"] [role="dialog"] {
+  z-index: 60;
+}
+
+/* ============================================================================
+ * High-Contrast Radar & Evolution Chart Tokens (Light · Dark · Night Owl)
+ * Ensures WCAG AA+ readability for heptagon rings, spokes, target thresholds,
+ * baseline overlays, and Arabic labels across normal and Night Owl themes.
+ * ========================================================================== */
+:root {
+  --radar-ring: #cbd5e1;
+  --radar-ring-outer: #94a3b8;
+  --radar-ring-bg: rgba(15, 23, 42, 0.03);
+  --radar-spoke: #cbd5e1;
+  --radar-stroke: #0f766e;
+  --radar-fill-start: #14b8a6;
+  --radar-fill-end: #0d9488;
+  --radar-fill-start-op: 0.34;
+  --radar-fill-end-op: 0.14;
+  --radar-target-stroke: #047857;
+  --radar-target-label: #047857;
+  --radar-baseline-stroke: #57534e;
+  --radar-baseline-fill: rgba(87, 83, 78, 0.11);
+  --radar-halo: #ffffff;
+  --radar-node-ring: #ffffff;
+  --radar-tick-fill: #475569;
+  --radar-value-fill: #1e293b;
+  --radar-value-active: #0f172a;
+  --radar-label-fill: #1c1917;
+  --radar-label-active: #0f766e;
+  --radar-evo-stroke: #0f766e;
+}
+
+.dark {
+  --radar-ring: #334155;
+  --radar-ring-outer: #64748b;
+  --radar-ring-bg: rgba(148, 163, 184, 0.06);
+  --radar-spoke: #334155;
+  --radar-stroke: #2dd4bf;
+  --radar-fill-start: #2dd4bf;
+  --radar-fill-end: #0d9488;
+  --radar-fill-start-op: 0.42;
+  --radar-fill-end-op: 0.18;
+  --radar-target-stroke: #34d399;
+  --radar-target-label: #6ee7b7;
+  --radar-baseline-stroke: #94a3b8;
+  --radar-baseline-fill: rgba(148, 163, 184, 0.16);
+  --radar-halo: #0f172a;
+  --radar-node-ring: #0f172a;
+  --radar-tick-fill: #cbd5e1;
+  --radar-value-fill: #e2e8f0;
+  --radar-value-active: #ffffff;
+  --radar-label-fill: #f1f5f9;
+  --radar-label-active: #5eead4;
+  --radar-evo-stroke: #2dd4bf;
+}
+
+html[data-night-owl="true"] {
+  --radar-ring: #3e506b;
+  --radar-ring-outer: #64748b;
+  --radar-ring-bg: rgba(45, 212, 191, 0.05);
+  --radar-spoke: #3e506b;
+  --radar-stroke: #5eead4;
+  --radar-fill-start: #5eead4;
+  --radar-fill-end: #14b8a6;
+  --radar-fill-start-op: 0.46;
+  --radar-fill-end-op: 0.2;
+  --radar-target-stroke: #6ee7b7;
+  --radar-target-label: #a7f3d0;
+  --radar-baseline-stroke: #cbd5e1;
+  --radar-baseline-fill: rgba(203, 213, 225, 0.18);
+  --radar-halo: #0f172a;
+  --radar-node-ring: #0f172a;
+  --radar-tick-fill: #cbd5e1;
+  --radar-value-fill: #f1f5f9;
+  --radar-value-active: #ffffff;
+  --radar-label-fill: #f8fafc;
+  --radar-label-active: #5eead4;
+  --radar-evo-stroke: #5eead4;
+}
+
+html[data-night-owl="true"][data-night-owl-warmth="amber"] {
+  --radar-ring: #4c4032;
+  --radar-ring-outer: #84715b;
+  --radar-ring-bg: rgba(245, 158, 11, 0.065);
+  --radar-spoke: #4c4032;
+  --radar-stroke: #fbbf24;
+  --radar-fill-start: #f59e0b;
+  --radar-fill-end: #d97706;
+  --radar-fill-start-op: 0.44;
+  --radar-fill-end-op: 0.18;
+  --radar-target-stroke: #34d399;
+  --radar-target-label: #6ee7b7;
+  --radar-baseline-stroke: #d6c7b2;
+  --radar-baseline-fill: rgba(214, 199, 178, 0.18);
+  --radar-halo: #16130e;
+  --radar-node-ring: #16130e;
+  --radar-tick-fill: #e7decb;
+  --radar-value-fill: #fef3c7;
+  --radar-value-active: #ffffff;
+  --radar-label-fill: #fef3c7;
+  --radar-label-active: #fcd34d;
+  --radar-evo-stroke: #fbbf24;
+}
+
+.radar-svg-text-halo {
+  paint-order: stroke fill;
+  stroke: var(--radar-halo);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+html[data-night-owl="true"] .radar-inspector-surface {
+  background-color: rgba(15, 23, 42, 0.88);
+  border-color: rgba(71, 85, 105, 0.72);
+}
+
+html[data-night-owl="true"][data-night-owl-warmth="amber"] .radar-inspector-surface {
+  background-color: rgba(34, 28, 20, 0.92);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
+/* ============================================================================
+ * Absolute Focus Mode (وضع التركيز المطلق)
+ * Strips navigation strips, secondary switchers, checklists, and external links
+ * so ONLY the active study card stays centered and distraction-free.
+ * ========================================================================== */
+html[data-absolute-focus="true"] main {
+  max-width: 50rem;
+  padding-top: 1.25rem;
+  padding-bottom: 3rem;
+}
+
+html[data-absolute-focus="true"] [data-focus-hide="true"],
+html[data-absolute-focus="true"] [data-testid="lessons-focus-bar"],
+html[data-absolute-focus="true"] [data-testid="hub-stream-toggle-bar"],
+html[data-absolute-focus="true"] [data-testid="lessons-stream-toggle-bar"],
+html[data-absolute-focus="true"] [data-testid="taalam-stream-toggle-bar"],
+html[data-absolute-focus="true"] [data-testid="today-checklist-card"],
+html[data-absolute-focus="true"] [data-testid="manhadjiya-toggle-scope-btn"],
+html[data-absolute-focus="true"] [data-testid="manhadjiya-scope-drawer"],
+html[data-absolute-focus="true"] a[target="_blank"],
+html[data-absolute-focus="true"] a[rel*="noopener"] {
+  display: none !important;
+}
+
+html[data-absolute-focus="true"] [data-night-owl-card="true"] {
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.08);
+}
+
+html.dark[data-absolute-focus="true"] [data-night-owl-card="true"] {
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5);
+}
+
+/* ============================================================================
+ * Manhadjiya Subtle Selection & Keyword Glow Effects (توهج التحديد الخفيف)
+ * Refined, soft-alpha ambient halo — never loud neon — respects reduced motion.
+ * ========================================================================== */
+.methodo-select-zone ::selection {
+  background-color: rgba(13, 148, 136, 0.22);
+  color: inherit;
+}
+
+html.dark .methodo-select-zone ::selection {
+  background-color: rgba(45, 212, 191, 0.26);
+  color: #f8fafc;
+}
+
+@keyframes methodoSoftGlowPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgba(13, 148, 136, 0.22),
+      0 0 14px 2px rgba(20, 184, 166, 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2.5px rgba(13, 148, 136, 0.3),
+      0 0 18px 4px rgba(20, 184, 166, 0.28);
+  }
+}
+
+.methodo-selection-glow {
+  border-radius: 6px;
+  background-color: rgba(20, 184, 166, 0.08);
+  box-shadow:
+    0 0 0 2px rgba(13, 148, 136, 0.24),
+    0 0 14px 2px rgba(20, 184, 166, 0.22);
+  animation: methodoSoftGlowPulse 2.2s ease-in-out infinite;
+}
+
+html.dark .methodo-selection-glow {
+  background-color: rgba(45, 212, 191, 0.1);
+  box-shadow:
+    0 0 0 2px rgba(45, 212, 191, 0.28),
+    0 0 16px 3px rgba(45, 212, 191, 0.24);
+}
+
+.methodo-kw-glow-verb {
+  box-shadow: 0 0 10px 0 rgba(225, 29, 72, 0.16);
+}
+html.dark .methodo-kw-glow-verb {
+  background-color: rgba(244, 63, 94, 0.24);
+  border-color: rgba(253, 164, 175, 0.72);
+  color: #ffe4e6;
+  box-shadow:
+    0 0 0 1px rgba(253, 164, 175, 0.36),
+    0 0 14px 1px rgba(251, 113, 133, 0.38);
+}
+
+.methodo-kw-glow-subject {
+  box-shadow: 0 0 10px 0 rgba(217, 119, 6, 0.16);
+}
+html.dark .methodo-kw-glow-subject {
+  background-color: rgba(245, 158, 11, 0.24);
+  border-color: rgba(252, 211, 77, 0.74);
+  color: #fef3c7;
+  box-shadow:
+    0 0 0 1px rgba(252, 211, 77, 0.38),
+    0 0 14px 1px rgba(251, 191, 36, 0.38);
+}
+
+.methodo-kw-glow-data {
+  box-shadow: 0 0 10px 0 rgba(2, 132, 199, 0.16);
+}
+html.dark .methodo-kw-glow-data {
+  background-color: rgba(14, 165, 233, 0.24);
+  border-color: rgba(125, 211, 252, 0.74);
+  color: #e0f2fe;
+  box-shadow:
+    0 0 0 1px rgba(125, 211, 252, 0.38),
+    0 0 14px 1px rgba(56, 189, 248, 0.38);
+}
+
+.methodo-kw-glow-constraint {
+  box-shadow: 0 0 10px 0 rgba(5, 150, 105, 0.16);
+}
+html.dark .methodo-kw-glow-constraint {
+  background-color: rgba(16, 185, 129, 0.24);
+  border-color: rgba(110, 231, 183, 0.74);
+  color: #d1fae5;
+  box-shadow:
+    0 0 0 1px rgba(110, 231, 183, 0.38),
+    0 0 14px 1px rgba(52, 211, 153, 0.38);
+}
+
+@keyframes dna-helix-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes dna-orbit-spin {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.dna-helix-spin {
+  animation: dna-helix-spin 2.2s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.dna-orbit-spin {
+  animation: dna-orbit-spin 6.5s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .methodo-selection-glow,
+  .dna-helix-spin,
+  .dna-orbit-spin {
+    animation: none;
+  }
+}
+
+/* ============================================================================
+ * Score Sharing Card Celebratory Export Burst (تأثير احتفالي عند تصدير البطاقة)
+ * GPU compositor-only (transform + opacity) with strict prefers-reduced-motion.
+ * ========================================================================== */
+@keyframes share-card-celebrate-pop {
+  0% {
+    transform: scale(1) translateY(0);
+  }
+  28% {
+    transform: scale(1.045) translateY(-5px);
+  }
+  62% {
+    transform: scale(0.992) translateY(1px);
+  }
+  100% {
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes share-card-ring-expand {
+  0% {
+    opacity: 0.78;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes share-card-shimmer-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  25% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes share-burst-particle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.25) rotate(0deg);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(
+        calc(var(--burst-tx) * 0.42),
+        calc(var(--burst-ty) * 0.42),
+        0
+      )
+      scale(1.12)
+      rotate(calc(var(--burst-rot) * 0.35));
+  }
+  72% {
+    opacity: 0.95;
+    transform: translate3d(
+        var(--burst-tx),
+        calc(var(--burst-ty) + 10px),
+        0
+      )
+      scale(0.95)
+      rotate(calc(var(--burst-rot) * 0.85));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(
+        calc(var(--burst-tx) * 1.1),
+        calc(var(--burst-ty) + 34px),
+        0
+      )
+      scale(0.55)
+      rotate(var(--burst-rot));
+  }
+}
+
+.share-card-celebrate-pop {
+  animation: share-card-celebrate-pop 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+.share-card-ring-expand {
+  animation: share-card-ring-expand 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.share-card-shimmer-sweep {
+  animation: share-card-shimmer-sweep 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.share-burst-particle {
+  animation-name: share-burst-particle;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-card-celebrate-pop,
+  .share-card-ring-expand,
+  .share-card-shimmer-sweep,
+  .share-burst-particle {
+    animation: none !important;
+  }
+}
+
+
+
+

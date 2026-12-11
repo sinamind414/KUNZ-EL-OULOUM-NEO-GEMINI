@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 12 — Médias, Audio, Exports & Fichiers (175 MP3 manquants sur 730 avec 2 tests unitaires en échec réel dans le dépôt, Permissions-Policy bloquant totalement le micro du Dictaphone + bug dicterNatif, fuites ObjectURL & race decodeAudioData, polices absentes/NaN sur ShareScoreCard, lacunes SVG dark mode).",
+  "updatedAt":  "2026-11-28T09:04:48.314116855Z",
+  "userFacing":  true
+}

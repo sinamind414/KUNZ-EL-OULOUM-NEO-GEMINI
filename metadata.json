@@ -1,0 +1,6 @@
+{
+  "name": "كنز العلوم — Kunz El Ouloum SVT BAC",
+  "description": "منصة مراجعة علوم الطبيعة والحياة للبكالوريا الجزائرية (3 ثانوي علوم تجريبية): مفتاح المنهجية بـ 7 بطاقات ومسار 21 يوماً، 531 سؤال QCM، دروس تفاعلية، بطاقات تذكّر متباعد SM-2، وبنك البكالوريا 2013–2026.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

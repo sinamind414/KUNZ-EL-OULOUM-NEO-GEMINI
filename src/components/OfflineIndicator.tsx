@@ -1,0 +1,161 @@
+// src/components/OfflineIndicator.tsx
+// Renders the offline connectivity badge alongside a compact Service Worker core-resource
+// precaching progress indicator driven by AppSessionContext's smart SW startup check.
+
+import { useEffect, useSyncExternalStore } from 'react';
+import { CheckCircle2, CloudDownload, RefreshCw, WifiOff, X } from 'lucide-react';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import {
+  applyPwaUpdate,
+  dismissPrecacheIndicator,
+  dismissPwaRefreshPrompt,
+  getPwaLifecycleSnapshot,
+  subscribePwaLifecycle,
+} from '../lib/pwaRuntime';
+
+export function OfflineIndicator() {
+  const isOnline = useOnlineStatus();
+  const pwaState = useSyncExternalStore(
+    subscribePwaLifecycle,
+    getPwaLifecycleSnapshot,
+    getPwaLifecycleSnapshot,
+  );
+
+  // Auto-dismiss the "100% cached" pill cleanly after 1.8 seconds so it never obscures mobile controls
+  useEffect(() => {
+    if (
+      pwaState.precachePhase !== 'ready' ||
+      pwaState.precacheIndicatorDismissed
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dismissPrecacheIndicator();
+    }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [pwaState.precacheIndicatorDismissed, pwaState.precachePhase]);
+
+  const showPrecacheProgress =
+    !pwaState.precacheIndicatorDismissed &&
+    (pwaState.precachePhase === 'checking' ||
+      pwaState.precachePhase === 'registering' ||
+      pwaState.precachePhase === 'caching' ||
+      pwaState.precachePhase === 'ready');
+
+  const showAny = !isOnline || pwaState.needRefresh || showPrecacheProgress;
+  if (!showAny) return null;
+
+  const isCachingComplete = pwaState.precachePhase === 'ready';
+  const precacheLabel =
+    pwaState.precachePhase === 'checking'
+      ? 'فحص Service Worker...'
+      : pwaState.precachePhase === 'registering'
+        ? 'تفعيل التخزين المؤقت...'
+        : pwaState.precachePhase === 'caching'
+          ? `تخزين الموارد الأساسية (${pwaState.precacheCachedCount}/${pwaState.precacheTotalCount})`
+          : 'الموارد الأساسية محفوظة للعمل بدون نت';
+
+  return (
+    <div
+      dir="rtl"
+      className="fixed top-[62px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 md:top-auto md:bottom-4 md:left-24 md:translate-x-0 md:justify-start"
+    >
+      {!isOnline && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="offline-indicator"
+          className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/95 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-lg backdrop-blur-md"
+        >
+          <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+          <span>وضع عدم الاتصال — الدروس والمنهجية محفوظة محلياً</span>
+        </div>
+      )}
+
+      {showPrecacheProgress && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="sw-precache-progress-indicator"
+          className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[11px] font-extrabold shadow-lg backdrop-blur-md transition-colors ${
+            isCachingComplete
+              ? 'border-emerald-500/35 bg-emerald-950/95 text-emerald-50'
+              : 'border-teal-500/35 bg-slate-900/95 text-teal-50'
+          }`}
+        >
+          {isCachingComplete ? (
+            <CheckCircle2
+              className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+              aria-hidden="true"
+            />
+          ) : (
+            <CloudDownload
+              className="h-3.5 w-3.5 shrink-0 animate-pulse text-teal-300"
+              aria-hidden="true"
+            />
+          )}
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <span>{precacheLabel}</span>
+              <span className="font-mono text-[10px] opacity-90" dir="ltr">
+                {pwaState.precachePercent}%
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="تقدّم التخزين المؤقت للموارد الأساسية"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pwaState.precachePercent}
+              className="h-1 w-36 overflow-hidden rounded-full bg-white/15"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  isCachingComplete ? 'bg-emerald-400' : 'bg-teal-400'
+                }`}
+                style={{ width: `${Math.max(6, pwaState.precachePercent)}%` }}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={dismissPrecacheIndicator}
+            aria-label="إغلاق مؤشر التخزين المؤقت"
+            className="cursor-pointer rounded-md p-0.5 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {isOnline && pwaState.needRefresh && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pwa-update-banner"
+          className="flex items-center gap-2 rounded-xl border border-teal-500/40 bg-teal-950/95 px-3 py-2 text-xs font-extrabold text-teal-50 shadow-lg backdrop-blur-md"
+        >
+          <RefreshCw className="h-3.5 w-3.5 shrink-0 text-teal-300" aria-hidden="true" />
+          <span>يتوفر تحديث جديد للتطبيق</span>
+          <button
+            type="button"
+            onClick={() => void applyPwaUpdate()}
+            className="cursor-pointer rounded-lg bg-teal-500 px-2.5 py-1 text-[11px] font-black text-slate-950 transition-colors hover:bg-teal-400"
+          >
+            تحديث الآن
+          </button>
+          <button
+            type="button"
+            onClick={dismissPwaRefreshPrompt}
+            aria-label="إغلاق إشعار التحديث"
+            className="cursor-pointer rounded-md p-0.5 text-teal-200/80 transition-colors hover:bg-teal-900 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,56 @@
+{
+  "fading_modes": {
+    "gps": {
+      "label_ar": "GPS موجّه",
+      "short_ar": "GPS",
+      "days": [1, 7],
+      "desc_darija": "البطاقة تبانلك وأنت تحلّ باش تشدّ الأوتوماتيزم بلا تعب.",
+      "show_checklist_during": true,
+      "show_templates": true,
+      "unlock_decomposer": true
+    },
+    "xray": {
+      "label_ar": "أشعة X (مرآة)",
+      "short_ar": "Rayons X",
+      "days": [8, 14],
+      "desc_darija": "تحلّ وحدك الأول ومن بعد تخرجلك البطاقة كي المرآة تشوف واش نسيت.",
+      "show_checklist_during": false,
+      "show_checklist_after_as_mirror": true,
+      "unlock_decomposer": true
+    },
+    "bac_real": {
+      "label_ar": "وضع الباك الحقيقي",
+      "short_ar": "BAC",
+      "days": [15, 21],
+      "desc_darija": "بلا بطاقة — كي نهار الباك قدّ قدّ، مع زر إنقاذ واحد: فكّكلي التعليمة.",
+      "show_checklist_during": false,
+      "show_checklist_after_as_mirror": false,
+      "unlock_decomposer": true
+    }
+  },
+  "days": [
+    { "day": 1,  "week": 1, "mode": "gps",      "drill_id": "d_01_context",      "drill_type": "context_hunter",   "target_checklist": "chk_analyse",          "title_ar": "صيد السياق والهدف",            "est_sec": 180 },
+    { "day": 2,  "week": 1, "mode": "gps",      "drill_id": "d_02_sprint",       "drill_type": "decision_sprint",  "target_checklist": "chk_complex_validate", "title_ar": "مغلقة ولا مفتوحة؟",             "est_sec": 180 },
+    { "day": 3,  "week": 1, "mode": "gps",      "drill_id": "d_03_lego",         "drill_type": "connector_lego",   "target_checklist": "chk_analyse",          "title_ar": "ليغو التحليل (اطرد الدخيل)",    "est_sec": 210 },
+    { "day": 4,  "week": 1, "mode": "gps",      "drill_id": "d_04_bridge",       "drill_type": "connector_lego",   "target_checklist": "chk_interpret",        "title_ar": "جسر التفسير",                  "est_sec": 210 },
+    { "day": 5,  "week": 1, "mode": "gps",      "drill_id": "d_05_compare",      "drill_type": "connector_lego",   "target_checklist": "chk_compare",          "title_ar": "ثنائية المقارنة المتوازية",      "est_sec": 210 },
+    { "day": 6,  "week": 1, "mode": "gps",      "drill_id": "d_06_scitext",      "drill_type": "copy_doctor",      "target_checklist": "chk_scientific_text",  "title_ar": "تشريح النص العلمي",             "est_sec": 240 },
+    { "day": 7,  "week": 1, "mode": "gps",      "drill_id": "boss_01_ex1",       "drill_type": "weekly_boss",      "target_checklist": "chk_scientific_text",  "title_ar": "تحدّي البوس 1 (التمرين الأول)",  "est_sec": 2700, "paper_mode": true },
+
+    { "day": 8,  "week": 2, "mode": "xray",     "drill_id": "d_08_doctor",       "drill_type": "copy_doctor",      "target_checklist": "chk_analyse",          "title_ar": "لعبة المصحّح (11 ◀ 18)",        "est_sec": 240 },
+    { "day": 9,  "week": 2, "mode": "xray",     "drill_id": "d_09_hypo",         "drill_type": "copy_doctor",      "target_checklist": "chk_hypothesis",       "title_ar": "مصنع الفرضيات (الكلوروكين)",    "est_sec": 240 },
+    { "day": 10, "week": 2, "mode": "xray",     "drill_id": "d_10_decompose",    "drill_type": "task_decomposer",  "target_checklist": "chk_complex_validate", "title_ar": "فكّكلي التعليمة (الجيبرلين)",   "est_sec": 240 },
+    { "day": 11, "week": 2, "mode": "xray",     "drill_id": "d_11_cement",       "drill_type": "connector_lego",   "target_checklist": "chk_complex_validate", "title_ar": "ورشة التركيب (الإسمنت)",        "est_sec": 240 },
+    { "day": 12, "week": 2, "mode": "xray",     "drill_id": "d_12_doctor",       "drill_type": "copy_doctor",      "target_checklist": "chk_complex_validate", "title_ar": "محكمة المصادقة (السارين GB)",   "est_sec": 240 },
+    { "day": 13, "week": 2, "mode": "xray",     "drill_id": "d_13_vars",         "drill_type": "decision_sprint",  "target_checklist": "chk_interpret",        "title_ar": "الشاهد والمتغير التجريبي",       "est_sec": 240 },
+    { "day": 14, "week": 2, "mode": "xray",     "drill_id": "boss_02_ex2",       "drill_type": "weekly_boss",      "target_checklist": "chk_complex_validate", "title_ar": "تحدّي البوس 2 (التمرين الثاني)", "est_sec": 4500, "paper_mode": true },
+
+    { "day": 15, "week": 3, "mode": "bac_real", "drill_id": "d_15_schema",       "drill_type": "copy_doctor",      "target_checklist": "chk_schema",           "title_ar": "ثنائي المخطط والرسم",           "est_sec": 240 },
+    { "day": 16, "week": 3, "mode": "bac_real", "drill_id": "d_16_sprint60",     "drill_type": "decision_sprint",  "target_checklist": "chk_complex_validate", "title_ar": "سبرنت القرار (30 ثانية)",       "est_sec": 180 },
+    { "day": 17, "week": 3, "mode": "bac_real", "drill_id": "d_17_conclusion",   "drill_type": "copy_doctor",      "target_checklist": "chk_analyse",          "title_ar": "صيّاد الاستنتاجات",            "est_sec": 240 },
+    { "day": 18, "week": 3, "mode": "bac_real", "drill_id": "d_18_ex3text",      "drill_type": "copy_doctor",      "target_checklist": "chk_scientific_text",  "title_ar": "المصحّح — نص التمرين 3",       "est_sec": 270 },
+    { "day": 19, "week": 3, "mode": "bac_real", "drill_id": "d_19_picker",       "drill_type": "subject_picker",   "target_checklist": "chk_complex_validate", "title_ar": "فنّ اختيار موضوع الباك",        "est_sec": 240 },
+    { "day": 20, "week": 3, "mode": "bac_real", "drill_id": "d_20_sarin_decomp", "drill_type": "task_decomposer",  "target_checklist": "DYNAMIC_LOWEST_2",     "title_ar": "إغلاق ثغرات الرادار",           "est_sec": 300 },
+    { "day": 21, "week": 3, "mode": "bac_real", "drill_id": "boss_03_ex3",       "drill_type": "weekly_boss",      "target_checklist": "chk_complex_validate", "title_ar": "البوس النهائي (التمرين 3)",     "est_sec": 7200, "paper_mode": true }
+  ]
+}

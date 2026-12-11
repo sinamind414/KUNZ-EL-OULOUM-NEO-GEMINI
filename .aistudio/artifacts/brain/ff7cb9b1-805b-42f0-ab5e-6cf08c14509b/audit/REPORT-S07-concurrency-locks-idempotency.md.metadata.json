@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 07 : Concurrence, verrous, idempotence, synchronisation multi-onglets et course aux timers. Verdict : FAIL (2 P0, 2 P1, 1 P2).",
+  "updatedAt":  "2026-11-28T08:53:29.918223736Z",
+  "userFacing":  true
+}

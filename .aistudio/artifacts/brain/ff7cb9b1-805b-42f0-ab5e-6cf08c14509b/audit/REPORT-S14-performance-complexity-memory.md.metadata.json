@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 14 — Performance, Complexité Algorithmique, Mémoire & Charge (bundle initial monolithique de 6,09 Mo / 1,29 Mo gzip avec zéro React.lazy, 76 ms de freeze synchrone PBKDF2-SHA256 pur JS par mise à jour d'état, blocage event-loop Express de 58,6 ms par scryptSync + saveStore O(N), cache TTS sans plafond d'octets).",
+  "updatedAt":  "2026-11-28T09:10:33.041395288Z",
+  "userFacing":  true
+}

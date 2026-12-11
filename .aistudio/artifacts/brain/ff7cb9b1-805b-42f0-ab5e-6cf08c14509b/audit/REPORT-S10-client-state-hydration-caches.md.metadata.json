@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 10 — État Client, Hydratation, Caches & Cohérence UI↔Serveur (absence d'ErrorBoundary/StrictMode, App.tsx monolithique 1853L avec persistance synchrone et MutationObserver causant des reflows forcés, clamp d'abonnement/filière incomplet, effets dupliqués et hook mort impur).",
+  "updatedAt":  "2026-11-28T09:04:48.225050284Z",
+  "userFacing":  true
+}

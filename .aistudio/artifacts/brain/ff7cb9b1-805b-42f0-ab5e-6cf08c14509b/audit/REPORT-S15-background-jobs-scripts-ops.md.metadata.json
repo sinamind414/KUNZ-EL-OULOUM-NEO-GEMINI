@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 15 — Tâches de Fond, Scripts Opérationnels & Maintenance (generateOfflineAudioPack non atomique/exit 0 même en cas d'échecs/CONCURRENCY NaN écrasant le manifeste, DRIFT verrou test:build inexistant dans emit_lesson_index_json.ts, absence de purge/backup serveur, leaderboard figé au passage de minuit dimanche et timer non nettoyé dans WeeklyMysteryChestCard).",
+  "updatedAt":  "2026-11-28T09:11:02.232742749Z",
+  "userFacing":  true
+}

@@ -1,0 +1,5 @@
+{
+  "summary":  "Prompt autonome Tranche 03 (Sécurité Persistance Locale/Fichier, Privilèges & Exécution Privilégiée) adaptée à l'architecture réelle sans SQL (JSON plat + localStorage chiffré + SHA-256).",
+  "updatedAt":  "2026-11-27T20:47:56.530444681Z",
+  "userFacing":  true
+}

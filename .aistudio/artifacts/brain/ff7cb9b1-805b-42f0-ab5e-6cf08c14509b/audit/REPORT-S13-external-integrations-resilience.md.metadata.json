@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 13 — Intégrations Externes, Réseau, Résilience & Gestion des Pannes (absence totale de timeouts sur Gemini & fetch clients, identifiants de modèles Gemini non standards sans repli, crash grounding sur URI malformée, msedge-tts sans circuit-breaker, absence de AbortController/res.json() guard dans BacPredictionsPanel).",
+  "updatedAt":  "2026-11-28T09:10:06.954900206Z",
+  "userFacing":  true
+}

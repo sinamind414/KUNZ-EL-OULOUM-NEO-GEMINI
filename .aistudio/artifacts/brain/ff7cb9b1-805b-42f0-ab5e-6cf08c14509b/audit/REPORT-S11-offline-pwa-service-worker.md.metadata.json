@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 11 — Mode Hors-Ligne, PWA, Service Workers & Synchronisation (PWA totalement morte/non enregistrée, public/sw.js cassé avec __BUILD_ID__ jamais remplacé, isDevAsset mort et 28+ URLs fantômes empoisonnant le cache, openWindow non validé, latch d'erreur permanent IndexedDB).",
+  "updatedAt":  "2026-11-28T09:04:48.227148083Z",
+  "userFacing":  true
+}

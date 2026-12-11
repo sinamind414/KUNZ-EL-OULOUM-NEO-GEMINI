@@ -1,0 +1,5 @@
+{
+  "summary":  "Rapport d'audit forensique Tranche 09 — Contrats API, Validation des Entrées & Sérialisation (couverture des 18 endpoints /api/*, absence de middleware d'erreur Express, 13 res.json() non protégés, dérives de contrat serveur↔client, validation Edahabia laxiste et troncature silencieuse TTS).",
+  "updatedAt":  "2026-11-28T09:04:48.224152259Z",
+  "userFacing":  true
+}
