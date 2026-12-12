@@ -138,7 +138,7 @@ jobs:
             --ks "$KEYSTORE_PATH" \
             --ks-pass env:KS_PASS \
             --key-pass env:KEY_PASS \
-            --alias "$KEY_ALIAS" \
+            --ks-key-alias "$KEY_ALIAS" \
             --out "kunz-el-ouloum-beta-release.apk" \
             "$RUNNER_TEMP/app-release-aligned.apk"
           echo "APK signe: kunz-el-ouloum-beta-release.apk"
