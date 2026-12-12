@@ -629,13 +629,21 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   const subIsActive = subscription.subscriptionActive;
   const subEntitlementId = subscription.subscriptionState.entitlementId;
   const subValidationSeal = subscription.subscriptionState.validationSeal ?? null;
+  const subBootStatus = subscription.bootStatus;
 
-  // Whenever subscription becomes inactive, immediately evict any key material from memory
+  /**
+   * Evict key material from memory ONLY when the backend EXPLICITLY confirmed
+   * a revocation.
+   *
+   * VAGUE 3 (OFF-01): a student booting in airplane mode, hitting a network
+   * timeout, or reaching the natural end of the season must NEVER lose the
+   * encrypted lesson vault, the progress, the XP or the settings.
+   */
   useEffect(() => {
-    if (!subIsActive) {
+    if (subBootStatus === 'revoked') {
       void purgeEncryptionKeysFromMemory('entitlement_revoked');
     }
-  }, [purgeEncryptionKeysFromMemory, subIsActive]);
+  }, [purgeEncryptionKeysFromMemory, subBootStatus]);
 
   /**
    * Acquires the device-bound non-extractable `crypto.subtle` AES-256-GCM key on-demand
@@ -691,21 +699,29 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
 
   /**
    * Fetches the modular methodology manifest (< 1 MB units) and reconciles with IndexedDB.
+   *
+   * VAGUE 3 (OFF-03): in airplane mode the network call is SKIPPED entirely
+   * (no timeout to wait for) and the local IndexedDB reconciliation runs
+   * immediately, so the boot never blocks the UI.
    */
   const refreshManifestAndVault = useCallback(async () => {
     setLoadingManifest(true);
     try {
+      const isOffline =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
       const [manifestRes, envelopes, partials] = await Promise.all([
-        fetchWithInteractiveTimeout(
-          '/api/packs/methodology/manifest',
-          {
-            headers: {
-              'X-Requested-With': 'KunzApp',
-              'X-Kunz-Device-Id': getClientDeviceId(),
-            },
-          },
-          { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-        ).catch(() => null),
+        isOffline
+          ? Promise.resolve(null)
+          : fetchWithInteractiveTimeout(
+              '/api/packs/methodology/manifest',
+              {
+                headers: {
+                  'X-Requested-With': 'KunzApp',
+                  'X-Kunz-Device-Id': getClientDeviceId(),
+                },
+              },
+              { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
+            ).catch(() => null),
         listEncryptedLessonEnvelopes(),
         listPartialRangeBuffers(),
       ]);
@@ -803,32 +819,41 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   /**
    * Fetches the modular Premium Lesson Packs manifest (u4..u11) + Layer 1 core pack metadata
    * and reconciles with locally encrypted AES-256-GCM envelopes & partial Range buffers.
+   *
+   * VAGUE 3 (OFF-03): same offline fast-path — no network call at all in
+   * airplane mode, so the boot never waits on an unreachable server.
    */
   const refreshPremiumLessonsManifestAndVault = useCallback(async () => {
     setLoadingPremiumManifest(true);
     try {
+      const isOffline =
+        typeof navigator !== 'undefined' && navigator.onLine === false;
       const [lessonsManifestRes, coreManifestRes, envelopes, partials] =
         await Promise.all([
-          fetchWithInteractiveTimeout(
-            '/api/packs/lessons/manifest',
-            {
-              headers: {
-                'X-Requested-With': 'KunzApp',
-                'X-Kunz-Device-Id': getClientDeviceId(),
-              },
-            },
-            { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-          ).catch(() => null),
-          fetchWithInteractiveTimeout(
-            '/api/packs/manifest',
-            {
-              headers: {
-                'X-Requested-With': 'KunzApp',
-                'X-Kunz-Device-Id': getClientDeviceId(),
-              },
-            },
-            { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-          ).catch(() => null),
+          isOffline
+            ? Promise.resolve(null)
+            : fetchWithInteractiveTimeout(
+                '/api/packs/lessons/manifest',
+                {
+                  headers: {
+                    'X-Requested-With': 'KunzApp',
+                    'X-Kunz-Device-Id': getClientDeviceId(),
+                  },
+                },
+                { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
+              ).catch(() => null),
+          isOffline
+            ? Promise.resolve(null)
+            : fetchWithInteractiveTimeout(
+                '/api/packs/manifest',
+                {
+                  headers: {
+                    'X-Requested-With': 'KunzApp',
+                    'X-Kunz-Device-Id': getClientDeviceId(),
+                  },
+                },
+                { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
+              ).catch(() => null),
           listEncryptedLessonEnvelopes(),
           listPartialRangeBuffers(),
         ]);

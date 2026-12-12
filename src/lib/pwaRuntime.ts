@@ -12,6 +12,7 @@ export type SwPrecachePhase =
   | 'registering'
   | 'caching'
   | 'ready'
+  | 'partial'
   | 'unsupported'
   | 'error';
 
@@ -22,8 +23,11 @@ export interface PwaLifecycleSnapshot {
   needRefresh: boolean;
   registrationError: string | null;
   precachePhase: SwPrecachePhase;
+  /** Number of core assets ACTUALLY present in the cache (never a guess). */
   precacheCachedCount: number;
   precacheTotalCount: number;
+  /** Number of core assets whose caching FAILED (network error or bad HTTP status). */
+  precacheFailedCount: number;
   precachePercent: number;
   precacheCompletedAtIso: string | null;
   precacheIndicatorDismissed: boolean;
@@ -57,6 +61,7 @@ let snapshot: PwaLifecycleSnapshot = {
   precachePhase: 'idle',
   precacheCachedCount: 0,
   precacheTotalCount: CORE_OFFLINE_WARM_URLS.length,
+  precacheFailedCount: 0,
   precachePercent: 0,
   precacheCompletedAtIso: null,
   precacheIndicatorDismissed: false,
@@ -100,6 +105,7 @@ function bindSwProgressListener(): void {
       | {
           type?: string;
           cachedCount?: number;
+          failedCount?: number;
           totalCount?: number;
           percent?: number;
           done?: boolean;
@@ -113,20 +119,33 @@ function bindSwProgressListener(): void {
         ? data.totalCount
         : CORE_OFFLINE_WARM_URLS.length;
     const cached = Math.max(0, Math.min(total, data.cachedCount ?? 0));
-    const percent =
+    const failed = Math.max(0, Math.min(total, data.failedCount ?? 0));
+    const reportedPercent =
       typeof data.percent === 'number'
         ? Math.max(0, Math.min(100, Math.round(data.percent)))
         : Math.round((cached / total) * 100);
-    const done = Boolean(data.done) || percent >= 100;
+    const done = Boolean(data.done) || cached + failed >= total;
+
+    // VAGUE 3 (OFF-03): the phase is derived from the REAL counts.
+    // `ready` requires ZERO failure; anything else is `partial` and the
+    // percentage shown to the student is the honest one (never a fake 100 %).
+    const isFullyReady = done && failed === 0 && cached >= total;
+    const phase: SwPrecachePhase = done
+      ? failed > 0
+        ? 'partial'
+        : 'ready'
+      : 'caching';
+    const honestPercent = isFullyReady ? 100 : reportedPercent;
 
     emit({
       swRegistered: true,
       swControlling: Boolean(navigator.serviceWorker.controller),
-      precachePhase: done ? 'ready' : 'caching',
-      precacheCachedCount: done ? total : cached,
+      precachePhase: phase,
+      precacheCachedCount: cached,
       precacheTotalCount: total,
-      precachePercent: done ? 100 : percent,
-      offlineReady: done ? true : snapshot.offlineReady,
+      precacheFailedCount: failed,
+      precachePercent: honestPercent,
+      offlineReady: isFullyReady ? true : snapshot.offlineReady,
       precacheCompletedAtIso: done
         ? snapshot.precacheCompletedAtIso ?? new Date().toISOString()
         : null,
@@ -138,6 +157,12 @@ function bindSwProgressListener(): void {
  * Progressive client-side CacheStorage warm-up fallback so core offline assets
  * still complete with deterministic progress even if the active SW does not yet
  * respond to `KUNZ_WARM_OFFLINE_CACHE` messages (e.g., first load in dev mode).
+ *
+ * VAGUE 3 (OFF-03): the counter is incremented ONLY when the asset is REALLY
+ * present in the cache. A failed fetch, a non-200 response or an HTML fallback
+ * NEVER counts as "ready". When at least one asset failed, the phase becomes
+ * `partial` (never `ready`) and `precacheFailedCount` is surfaced to the UI so
+ * it can offer a retry instead of claiming a fake "100 % prêt".
  */
 async function warmCoreAssetsInCacheStorageWithProgress(): Promise<void> {
   if (typeof window === 'undefined') return;
@@ -150,6 +175,7 @@ async function warmCoreAssetsInCacheStorageWithProgress(): Promise<void> {
       precachePhase: 'caching',
       precacheTotalCount: total,
       precacheCachedCount: Math.max(snapshot.precacheCachedCount, 0),
+      precacheFailedCount: 0,
     });
 
     const hasCaches = typeof caches !== 'undefined';
@@ -163,39 +189,67 @@ async function warmCoreAssetsInCacheStorageWithProgress(): Promise<void> {
     }
 
     let completed = 0;
+    let failed = 0;
     for (const url of CORE_OFFLINE_WARM_URLS) {
       // Stop fallback loop early if the SW already reported 100% completion
       if (snapshot.precachePhase === 'ready' && snapshot.precachePercent === 100) {
         return;
       }
+      // TRUE only when the asset is ACTUALLY in the cache after this iteration.
+      let cachedSuccessfully = false;
       try {
         if (cache) {
           const existing = await cache.match(url);
-          if (!existing) {
+          if (existing) {
+            cachedSuccessfully = true;
+          } else {
             const res = await fetch(url, { credentials: 'same-origin' });
             const contentType = res.headers.get('content-type') || '';
             if (res.ok && res.status === 200 && !/text\/html/i.test(contentType)) {
               await cache.put(url, res.clone());
+              cachedSuccessfully = true;
             }
           }
         }
       } catch {
         // Offline or transient asset fetch error — continue warming remaining items
+        cachedSuccessfully = false;
       }
-      completed += 1;
+
+      if (cachedSuccessfully) {
+        completed += 1;
+      } else {
+        failed += 1;
+      }
+
       const percent = Math.min(100, Math.round((completed / total) * 100));
-      if (completed >= snapshot.precacheCachedCount) {
-        emit({
-          precachePhase: completed >= total ? 'ready' : 'caching',
-          precacheCachedCount: completed,
-          precacheTotalCount: total,
-          precachePercent: percent,
-          offlineReady: completed >= total ? true : snapshot.offlineReady,
-          precacheCompletedAtIso:
-            completed >= total ? new Date().toISOString() : null,
-        });
-      }
+      emit({
+        precachePhase: 'caching',
+        precacheCachedCount: completed,
+        precacheTotalCount: total,
+        precacheFailedCount: failed,
+        precachePercent: percent,
+      });
     }
+
+    const isComplete = completed >= total;
+    emit({
+      // `ready` means "EVERY core asset is really cached". Anything else is
+      // `partial`, never a fake 100 %.
+      precachePhase: isComplete ? 'ready' : 'partial',
+      precacheCachedCount: completed,
+      precacheTotalCount: total,
+      precacheFailedCount: failed,
+      // VAGUE 3 (OFF-03): the honest percentage — the real number of cached
+      // assets over the real total. NEVER forced to 100 %.
+      precachePercent: isComplete
+        ? 100
+        : total > 0
+          ? Math.min(100, Math.round((completed / total) * 100))
+          : 0,
+      offlineReady: isComplete ? true : snapshot.offlineReady,
+      precacheCompletedAtIso: isComplete ? new Date().toISOString() : null,
+    });
   })().finally(() => {
     warmFallbackInFlight = null;
   });
@@ -378,4 +432,51 @@ export function dismissPwaRefreshPrompt(): void {
 
 export function dismissPrecacheIndicator(): void {
   emit({ precacheIndicatorDismissed: true });
+}
+
+/**
+ * VAGUE 3 (OFF-03) — Retry the offline core-asset warm-up.
+ *
+ * When the warm-up ended in a `partial` phase (some core assets could not be
+ * cached because the network was unreachable), the student gets an explicit
+ * "retry" action instead of a fake "100 % ready" badge.
+ *
+ * The retry resets the honest counters, re-asks the Service Worker to warm the
+ * core URLs and re-runs the client-side CacheStorage verification. It NEVER
+ * reports `ready` unless every core asset is REALLY readable from the cache.
+ */
+export async function retryOfflineAssetWarmup(): Promise<PwaLifecycleSnapshot> {
+  if (typeof window === 'undefined') return snapshot;
+
+  // Let any in-flight warm-up settle first so the counters are not interleaved.
+  if (warmFallbackInFlight) {
+    try {
+      await warmFallbackInFlight;
+    } catch {
+      // Ignore transient failures — the retry below performs a fresh pass.
+    }
+  }
+
+  emit({
+    precachePhase: 'caching',
+    precacheCachedCount: 0,
+    precacheTotalCount: CORE_OFFLINE_WARM_URLS.length,
+    precacheFailedCount: 0,
+    precachePercent: 0,
+    precacheCompletedAtIso: null,
+    precacheIndicatorDismissed: false,
+    offlineReady: false,
+  });
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      warmOfflineAssetsViaSw(reg ?? null);
+    }
+  } catch {
+    // The client-side fallback below is enough on its own.
+  }
+
+  await warmCoreAssetsInCacheStorageWithProgress();
+  return snapshot;
 }

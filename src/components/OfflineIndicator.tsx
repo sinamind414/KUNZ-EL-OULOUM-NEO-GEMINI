@@ -2,14 +2,22 @@
 // Renders the offline connectivity badge alongside a compact Service Worker core-resource
 // precaching progress indicator driven by AppSessionContext's smart SW startup check.
 
-import { useEffect, useSyncExternalStore } from 'react';
-import { CheckCircle2, CloudDownload, RefreshCw, WifiOff, X } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CloudDownload,
+  RefreshCw,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import {
   applyPwaUpdate,
   dismissPrecacheIndicator,
   dismissPwaRefreshPrompt,
   getPwaLifecycleSnapshot,
+  retryOfflineAssetWarmup,
   subscribePwaLifecycle,
 } from '../lib/pwaRuntime';
 
@@ -20,6 +28,7 @@ export function OfflineIndicator() {
     getPwaLifecycleSnapshot,
     getPwaLifecycleSnapshot,
   );
+  const [retrying, setRetrying] = useState(false);
 
   // Auto-dismiss the "100% cached" pill cleanly after 1.8 seconds so it never obscures mobile controls
   useEffect(() => {
@@ -40,20 +49,39 @@ export function OfflineIndicator() {
     (pwaState.precachePhase === 'checking' ||
       pwaState.precachePhase === 'registering' ||
       pwaState.precachePhase === 'caching' ||
-      pwaState.precachePhase === 'ready');
+      pwaState.precachePhase === 'ready' ||
+      pwaState.precachePhase === 'partial');
 
   const showAny = !isOnline || pwaState.needRefresh || showPrecacheProgress;
   if (!showAny) return null;
 
   const isCachingComplete = pwaState.precachePhase === 'ready';
-  const precacheLabel =
-    pwaState.precachePhase === 'checking'
+  const isCachingPartial = pwaState.precachePhase === 'partial';
+
+  /**
+   * VAGUE 3 (OFF-03): the partial state NEVER claims "100 % ready".
+   * It states the real numbers (cached / total, plus the failure count) and
+   * offers an explicit retry.
+   */
+  const precacheLabel = isCachingPartial
+    ? `تخزين جزئي للموارد الأساسية (${pwaState.precacheCachedCount}/${pwaState.precacheTotalCount}) · فشل ${pwaState.precacheFailedCount}`
+    : pwaState.precachePhase === 'checking'
       ? 'فحص Service Worker...'
       : pwaState.precachePhase === 'registering'
         ? 'تفعيل التخزين المؤقت...'
         : pwaState.precachePhase === 'caching'
           ? `تخزين الموارد الأساسية (${pwaState.precacheCachedCount}/${pwaState.precacheTotalCount})`
           : 'الموارد الأساسية محفوظة للعمل بدون نت';
+
+  const handleRetryWarmup = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      await retryOfflineAssetWarmup();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   return (
     <div
@@ -77,15 +105,23 @@ export function OfflineIndicator() {
           role="status"
           aria-live="polite"
           data-testid="sw-precache-progress-indicator"
+          data-precache-phase={pwaState.precachePhase}
           className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[11px] font-extrabold shadow-lg backdrop-blur-md transition-colors ${
             isCachingComplete
               ? 'border-emerald-500/35 bg-emerald-950/95 text-emerald-50'
-              : 'border-teal-500/35 bg-slate-900/95 text-teal-50'
+              : isCachingPartial
+                ? 'border-amber-500/40 bg-amber-950/95 text-amber-50'
+                : 'border-teal-500/35 bg-slate-900/95 text-teal-50'
           }`}
         >
           {isCachingComplete ? (
             <CheckCircle2
               className="h-3.5 w-3.5 shrink-0 text-emerald-300"
+              aria-hidden="true"
+            />
+          ) : isCachingPartial ? (
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0 text-amber-300"
               aria-hidden="true"
             />
           ) : (
@@ -112,12 +148,32 @@ export function OfflineIndicator() {
             >
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  isCachingComplete ? 'bg-emerald-400' : 'bg-teal-400'
+                  isCachingComplete
+                    ? 'bg-emerald-400'
+                    : isCachingPartial
+                      ? 'bg-amber-400'
+                      : 'bg-teal-400'
                 }`}
                 style={{ width: `${Math.max(6, pwaState.precachePercent)}%` }}
               />
             </div>
           </div>
+
+          {isCachingPartial && (
+            <button
+              type="button"
+              disabled={retrying}
+              data-testid="sw-precache-retry-btn"
+              onClick={() => void handleRetryWarmup()}
+              className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-amber-400 px-2 py-1 text-[11px] font-black text-slate-950 transition-colors hover:bg-amber-300 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${retrying ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>إعادة المحاولة</span>
+            </button>
+          )}
 
           <button
             type="button"

@@ -367,6 +367,14 @@ export async function decryptBlobAfterServerValidation(params: {
   fetchImpl?: typeof fetch;
   subtleOverride?: SubtleCrypto;
   mimeType?: string;
+  /**
+   * VAGUE 3 (OFF-01): TRUE when the device holds a valid, locally verified
+   * (Ed25519, device-bound) offline license. It authorizes decryption of the
+   * ALREADY DOWNLOADED blob when the backend is unreachable, so a student in
+   * airplane mode keeps reading their lessons. It NEVER authorizes a download
+   * and NEVER bypasses the anti-piracy gate on a server rejection.
+   */
+  offlineDeviceProofValid?: boolean;
 }): Promise<DecryptLicensedBlobResult> {
   let validatedByServer = false;
   let validationSeal: string | null = null;
@@ -384,16 +392,26 @@ export async function decryptBlobAfterServerValidation(params: {
     });
 
     if (!verdict.valid) {
-      return {
-        ok: false,
-        reason: 'license_not_validated',
-        error: verdict.error,
-      };
+      // NETWORK FAILURE (not a revocation): when the device holds a valid
+      // offline proof, the already downloaded blob can still be decrypted
+      // locally with the device-bound Keystore key.
+      if (
+        verdict.reason === 'network_unavailable' &&
+        params.offlineDeviceProofValid === true
+      ) {
+        validatedByServer = false;
+      } else {
+        return {
+          ok: false,
+          reason: 'license_not_validated',
+          error: verdict.error,
+        };
+      }
+    } else {
+      validatedByServer = true;
+      validationSeal = verdict.validationSeal;
+      validatedEntitlementId = verdict.entitlementId;
     }
-
-    validatedByServer = true;
-    validationSeal = verdict.validationSeal;
-    validatedEntitlementId = verdict.entitlementId;
   }
 
   // GATE 2: Acquire device-bound non-extractable AES-256-GCM CryptoKey via Android Keystore bridge
@@ -406,7 +424,9 @@ export async function decryptBlobAfterServerValidation(params: {
         entitlementId: validatedEntitlementId,
         validationSeal,
         deviceId: params.deviceId,
-        isSubscriptionActive: params.requiresServerLicenseValidation,
+        isSubscriptionActive:
+          params.requiresServerLicenseValidation ||
+          params.offlineDeviceProofValid === true,
         keystorePluginOverride: params.keystorePluginOverride,
         subtleOverride: params.subtleOverride,
       });

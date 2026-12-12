@@ -45,6 +45,7 @@ import {
 } from '../lib/subscriptionEngine';
 import {
   defaultSecurityGuardian,
+  isGuardianNetworkFailureReason,
   type GuardianViolation,
 } from '../lib/securityGuardian';
 
@@ -409,7 +410,19 @@ export function useGuidedNavigation({
           },
           openChapter,
         );
-        void guardedOpen(domainId, chapterId);
+        void guardedOpen(domainId, chapterId).then((result) => {
+          // VAGUE 3 (OFF-01): a network outage must NOT block a chapter that is
+          // already downloaded and covered by a valid LOCAL signed proof.
+          // The entitlement is never invalidated on a network failure.
+          if (
+            !result.allowed &&
+            isGuardianNetworkFailureReason(result.reason) &&
+            subscriptionState.offlineProof === true &&
+            isSubscriptionActive(subscriptionState)
+          ) {
+            openChapter(domainId, chapterId);
+          }
+        });
         return;
       }
       openChapter(domainId, chapterId);

@@ -38,6 +38,13 @@ export interface SubscriptionState {
   payerLabel: string | null;
   /** True ONLY when validated by the backend cryptographic entitlement service */
   serverVerified: boolean;
+  /**
+   * True ONLY when the entitlement derives from a locally verified, Ed25519
+   * signed, device-bound APK license (offline proof). It is NEVER set for a
+   * backend-validated paid entitlement, and it is checked against a separate
+   * module-private grant registry so it cannot be forged from localStorage.
+   */
+  offlineProof?: boolean;
   /** Server-issued license ID (required alongside serverVerified to unlock Domains 2 & 3) */
   entitlementId: string | null;
   /** Cryptographic proof seal returned by POST /api/entitlement/validate */
@@ -70,6 +77,19 @@ interface VerifiedGrantRecord {
  */
 const verifiedServerGrants = new Map<string, VerifiedGrantRecord>();
 
+/**
+ * Non-forgable module-private registry of LOCALLY proven (Ed25519 signed,
+ * device-bound APK license) entitlements.
+ *
+ * This is the offline counterpart of `verifiedServerGrants`. It exists so a
+ * student in airplane mode keeps full access to the chapters already downloaded
+ * on the device, WITHOUT weakening the backend-verified paid path: a state
+ * flagged `serverVerified` can only match a server grant, and a state flagged
+ * `offlineProof` can only match an offline grant. LocalStorage/DevTools edits
+ * can never insert an entry here.
+ */
+const verifiedOfflineGrants = new Map<string, VerifiedGrantRecord>();
+
 export const ENTITLEMENT_VALIDATE_ENDPOINT = '/api/entitlement/validate';
 
 export function registerServerVerifiedGrant(
@@ -87,8 +107,33 @@ export function registerServerVerifiedGrant(
   });
 }
 
+/**
+ * Registers a locally proven entitlement (Ed25519 signed device license).
+ * Called ONLY after `verifyActiveApkLicenseOnOpen` succeeded, i.e. after the
+ * signature, the device binding and the expiration date were all verified
+ * locally without any network access.
+ */
+export function registerOfflineSignedGrant(
+  entitlementId: string,
+  validationSeal: string,
+  expiresAtIso: string,
+  validatedAtMs: number = Date.now(),
+): void {
+  const expiresAtMs = new Date(expiresAtIso).getTime();
+  if (!entitlementId || !validationSeal || Number.isNaN(expiresAtMs)) return;
+  verifiedOfflineGrants.set(entitlementId, {
+    seal: validationSeal,
+    expiresAtMs,
+    validatedAtMs,
+  });
+}
+
 export function clearVerifiedServerGrants(): void {
   verifiedServerGrants.clear();
+}
+
+export function clearOfflineSignedGrants(): void {
+  verifiedOfflineGrants.clear();
 }
 
 export interface PaymentMethodMeta {
@@ -158,6 +203,21 @@ export const TRIO_SAVINGS_DZD =
 
 export type SubscriptionOfferId = 'individual' | 'trio';
 
+/**
+ * VAGUE 3 (CONV-01) — Feature flag for the "Pack Trio" offer.
+ *
+ * The Trio pack is SUSPENDED for the public beta: the offer selector, its
+ * recap and its parent invitation are hidden from every student-facing
+ * surface. The server-side implementation and the typing are intentionally
+ * left untouched so the offer can be re-enabled in v1.2 by flipping this flag
+ * back to `true`.
+ *
+ * The explicit `: boolean` annotation is REQUIRED: without it TypeScript
+ * narrows the constant to the literal `false` and every `&& ENABLE_TRIO_OFFER_IN_BETA`
+ * branch is reported as unreachable / always-false by the compiler.
+ */
+export const ENABLE_TRIO_OFFER_IN_BETA: boolean = false;
+
 export interface SubscriptionOfferSpec {
   id: SubscriptionOfferId;
   titleAr: string;
@@ -174,12 +234,25 @@ export interface SubscriptionOfferSpec {
   featuresAr: readonly string[];
 }
 
+/**
+ * Subscription runs for the BAC academic season and ends on June 30
+ * (end of June, right after the BAC exam).
+ *
+ * IMPORTANT (VAGUE 3 / PAY-01): these two constants MUST be declared BEFORE
+ * `SUBSCRIPTION_OFFERS`, because the offers array calls
+ * `getSeasonalPlanLabelAr()` at module-evaluation time and that helper reads
+ * them. Declaring them later would trigger a temporal-dead-zone crash at
+ * application startup.
+ */
+export const BAC_SEASON_EXPIRY_MONTH_INDEX = 5; // June (0-indexed)
+export const BAC_SEASON_EXPIRY_DAY = 30;
+
 export const SUBSCRIPTION_OFFERS: ReadonlyArray<SubscriptionOfferSpec> = [
   {
     id: 'individual',
     titleAr: 'الاشتراك الفردي الشامل',
     kickerAr: 'الأكثر طلباً · تحت حاجز 100 ألف',
-    subtitleAr: '99 دج / شهر · رخصة واحدة شاملة',
+    subtitleAr: getSeasonalPlanLabelAr(),
     priceDzd: ANNUAL_PLAN_PRICE_DZD,
     seats: 1,
     pricePerStudentDzd: ANNUAL_PLAN_PRICE_DZD,
@@ -187,7 +260,7 @@ export const SUBSCRIPTION_OFFERS: ReadonlyArray<SubscriptionOfferSpec> = [
     savingsDzd: 0,
     recommended: true,
     codEligible: false,
-    paymentChannelsAr: 'دفع رقمي فوري · بريدي موب / الذهبية / CCP',
+    paymentChannelsAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة · بريدي موب / الذهبية / CCP',
     featuresAr: [
       'كل البرنامج (11 وحدة كاملة) والعمل بدون إنترنت',
       'المنهجية التفاعلية الكاملة + الباكالوريات التجريبية والحوليات',
@@ -228,13 +301,8 @@ export function buildTrioShareInviteTextAr(): string {
   return 'السلام عليكم! تطبيق كوتش سينا (BAC علوم تجريبية) يوفّر باقة الثلاثي بـ 2,250 دج لـ 3 تلاميذ (750 دج فقط لكل واحد بدل 890 دج)، شاملة لكل الوحدات الـ 11 والمنهجية التفاعلية والباكالوريات التجريبية حتى نهاية جوان. واش نشاركوا فيها في ثلاثة؟';
 }
 
-/** Subscription runs for the BAC academic season and ends on June 30 (end of June, right after the BAC exam) */
-export const BAC_SEASON_EXPIRY_MONTH_INDEX = 5; // June (0-indexed)
-export const BAC_SEASON_EXPIRY_DAY = 30;
-
 /** Free tier grants open entry to Domain 1 (units u1..u3 free; u4 Immunity & u5 Nervous require subscription) */
 export const FREE_TIER_DOMAIN_IDS: readonly DomainId[] = ['d1'] as const;
-
 /** Free tier chapter IDs (Units 1, 2, and 3 of Domain 1 only; u4 & u5 require active subscription) */
 export const FREE_TIER_CHAPTER_IDS: readonly ProgramChapterId[] = [
   'u1',
@@ -254,7 +322,7 @@ export const PAYMENT_METHODS: ReadonlyArray<PaymentMethodMeta> = [
     id: 'baridimob',
     nameAr: 'بريدي موب (BaridiMob)',
     shortNameAr: 'بريدي موب',
-    subtitleAr: 'دفع فوري عبر تطبيق بريد الجزائر ورقم RIP',
+    subtitleAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة',
     recommended: true,
     refPrefix: 'BM',
   },
@@ -269,7 +337,7 @@ export const PAYMENT_METHODS: ReadonlyArray<PaymentMethodMeta> = [
     id: 'ccp',
     nameAr: 'حوالة بريدية (CCP)',
     shortNameAr: 'حوالة CCP',
-    subtitleAr: 'تفعيل فوري باستخدام رقم الحساب البريدي والوصل',
+    subtitleAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة',
     refPrefix: 'CCP',
   },
 ];
@@ -366,17 +434,45 @@ export function getBacSeasonExpiryLabelAr(now: Date = new Date()): string {
   return `30 جوان ${expiry.getUTCFullYear()}`;
 }
 
+/**
+ * VAGUE 3 (PAY-01) — Single source of truth for the student-facing offer copy.
+ *
+ * Replaces the misleading fixed "99 دج / شهر" display with the honest seasonal
+ * package wording: one single payment of 890 DA valid until 30 June of the
+ * current BAC season.
+ */
+export function getSeasonalPlanLabelAr(now: Date = new Date()): string {
+  return `باقة البكالوريا • ${formatDzd(
+    ANNUAL_PLAN_PRICE_DZD,
+  )} دفعة واحدة • صالحة حتى ${getBacSeasonExpiryLabelAr(now)}`;
+}
+
+/**
+ * Entitlement gate.
+ *
+ * Two INDEPENDENT proof channels, never mixed:
+ *  - `serverVerified === true`  -> must match a backend-issued grant.
+ *  - `offlineProof === true`     -> must match a locally verified (Ed25519,
+ *                                   device-bound) APK license grant.
+ *
+ * A state that declares neither is never active, even if it carries a
+ * hand-crafted `validationSeal` (anti-tamper).
+ */
 export function isSubscriptionActive(
   state: SubscriptionState,
   now: Date = new Date(),
 ): boolean {
   if (state.status !== 'active') return false;
-  if (state.serverVerified !== true) return false;
   if (!state.entitlementId || state.entitlementId.trim().length < 4) return false;
   if (!state.validationSeal || state.validationSeal.trim().length < 8) return false;
   if (!state.expiresAtIso) return false;
 
-  const grant = verifiedServerGrants.get(state.entitlementId);
+  const grant =
+    state.serverVerified === true
+      ? verifiedServerGrants.get(state.entitlementId)
+      : state.offlineProof === true
+        ? verifiedOfflineGrants.get(state.entitlementId)
+        : null;
   if (!grant || grant.seal !== state.validationSeal) {
     return false;
   }
@@ -1050,6 +1146,7 @@ export async function ensureDomainUnlockedWithServer(
 
 export function cancelAnnualSubscription(): SubscriptionState {
   clearVerifiedServerGrants();
+  clearOfflineSignedGrants();
   return createDefaultSubscriptionState();
 }
 

@@ -465,10 +465,22 @@ export async function verifyDomainAccessWithServer(
   return verdict;
 }
 
+/**
+ * VAGUE 3 (OFF-01): a network outage MUST NOT be indistinguishable from a
+ * revocation.
+ *
+ * `networkUnavailable: true` is returned when the backend could not be reached
+ * or timed out. Callers MUST then keep every local right (vault, progress,
+ * settings) and MUST NOT treat the chapter as revoked.
+ */
 export async function verifyPremiumChapterOnServer(chapterId: string): Promise<{
   authorized: boolean;
   licenseSeal?: string;
   reason?: string;
+  /** Arabic message shown to the student when the check could not complete. */
+  error?: string;
+  /** TRUE when the backend was unreachable / timed out (NOT a revocation). */
+  networkUnavailable?: boolean;
 }> {
   try {
     const headers: Record<string, string> = buildSecurityHeaders();
@@ -498,7 +510,13 @@ export async function verifyPremiumChapterOnServer(chapterId: string): Promise<{
       licenseSeal: typeof data.licenseSeal === 'string' ? data.licenseSeal : undefined,
     };
   } catch {
-    return { authorized: false, reason: 'تعذّر التحقق من صلاحية الوصول.' };
+    // Explicit network failure: NOT a revocation, NOT a denial of access.
+    return {
+      authorized: false,
+      networkUnavailable: true,
+      reason: 'network_error',
+      error: 'تعذّر الاتصال بالخادم — يُرجى المحاولة عند عودة الشبكة.',
+    };
   }
 }
 
@@ -545,8 +563,13 @@ export async function submitPaymentVerificationToServer(
   }
 }
 
+/**
+ * VAGUE 3 (PAY-02): only the two opaque server identifiers are required to
+ * poll a pending payment. This lets the UI restore a ticket from the durable
+ * secure storage WITHOUT ever holding the payment coordinates again.
+ */
 export async function checkPendingPaymentOnServer(
-  ticket: PendingPaymentTicket,
+  ticket: Pick<PendingPaymentTicket, 'requestId' | 'claimSecret'>,
 ): Promise<{
   ok: boolean;
   paymentStatus?: 'pending' | 'approved' | 'rejected';

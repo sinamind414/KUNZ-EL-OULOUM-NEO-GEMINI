@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Sparkles,
   Star,
+  WifiOff,
   Zap,
 } from 'lucide-react';
 import {
@@ -192,7 +193,7 @@ export function LessonsView({
   const [understandingModalOpen, setUnderstandingModalOpen] = useState(false);
   const annualOverview = useMemo(() => getAnnualProgressionOverview(), []);
   const [serverGateStatus, setServerGateStatus] = useState<
-    'free' | 'checking' | 'authorized' | 'denied'
+    'free' | 'checking' | 'authorized' | 'denied' | 'offline'
   >('free');
   const [serverLicenseSeal, setServerLicenseSeal] = useState<string | null>(null);
 
@@ -257,6 +258,11 @@ export function LessonsView({
       if (res.authorized) {
         setServerGateStatus('authorized');
         setServerLicenseSeal(res.licenseSeal ?? null);
+      } else if (res.networkUnavailable) {
+        // VAGUE 3 (OFF-01): a network outage is NOT a revocation.
+        // The entitlement stays intact and the vault is NEVER invalidated.
+        setServerGateStatus('offline');
+        setServerLicenseSeal(null);
       } else {
         setServerGateStatus('denied');
         setServerLicenseSeal(null);
@@ -639,7 +645,10 @@ export function LessonsView({
               </div>
             </div>
             <p className="text-sm leading-relaxed text-stone-600 dark:text-slate-300">
-              المجال 1 (5 وحدات) مجاني بالكامل. فعّل اشتراكك السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) عبر رمز التفعيل الرسمي أو إرسال وصل بريدي موب / البطاقة الذهبية / CCP لفتح المجال 2 والمجال 3 بأمان.
+              الوحدات 1 إلى 3 من المجال 1 (و1–و3) مجانية دائماً. فعّل اشتراكك
+              السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) عبر رمز التفعيل الرسمي أو
+              إرسال وصل بريدي موب / البطاقة الذهبية / CCP لفتح و4 (المناعة) و و5
+              (الاتصال العصبي) والمجال 2 والمجال 3 بأمان.
             </p>
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
@@ -693,6 +702,15 @@ export function LessonsView({
                   >
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                     <span>مرخّص</span>
+                  </span>
+                )}
+                {isPaidChapter && serverGateStatus === 'offline' && (
+                  <span
+                    data-testid="lesson-offline-gate-badge"
+                    className="inline-flex items-center gap-1 font-extrabold text-amber-700 dark:text-amber-300"
+                  >
+                    <WifiOff className="h-3 w-3" aria-hidden="true" />
+                    <span>دون اتصال — تحقّق محلي</span>
                   </span>
                 )}
               </div>

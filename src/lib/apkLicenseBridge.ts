@@ -704,6 +704,8 @@ export async function verifyActiveApkLicenseOnOpen(options: {
   error?: string;
   isBeta?: boolean;
   expiresAtIso?: string;
+  /** Device-bound license id carried by the verified signed payload. */
+  entitlementId?: string;
   apkSnapshot: ActiveApkLicenseSnapshot | null;
 }> {
   const nowMs = options.nowMs ?? Date.now();
@@ -738,6 +740,7 @@ export async function verifyActiveApkLicenseOnOpen(options: {
         error: activated.error,
         isBeta: activated.isBeta,
         expiresAtIso: activated.expiresAtIso,
+        entitlementId: activated.payload?.lid,
         apkSnapshot: null,
       };
     }
@@ -745,6 +748,7 @@ export async function verifyActiveApkLicenseOnOpen(options: {
       valid: true,
       isBeta: activated.isBeta,
       expiresAtIso: activated.expiresAtIso,
+      entitlementId: activated.payload?.lid,
       apkSnapshot: activated.apkSnapshot ?? null,
     };
   }
@@ -770,6 +774,7 @@ export async function verifyActiveApkLicenseOnOpen(options: {
       valid: true,
       isBeta: activeApkLicenseSnapshot.isBeta,
       expiresAtIso: activeApkLicenseSnapshot.expiresAtIso,
+      entitlementId: activeApkLicenseSnapshot.sqlCipherKeyId,
       apkSnapshot: activeApkLicenseSnapshot,
     };
   }

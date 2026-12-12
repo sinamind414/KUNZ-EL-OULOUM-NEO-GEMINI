@@ -186,7 +186,21 @@ self.addEventListener('message', (event) => {
 
     if (safeUrls.length === 0 || typeof caches === 'undefined') return;
 
-    const notifyProgress = async (cachedCount, totalCount, done, currentUrl) => {
+    /**
+     * VAGUE 3 (OFF-03): the progress report MUST be honest.
+     * `cachedCount` counts ONLY the assets that are REALLY present in the
+     * CacheStorage, and `failedCount` reports the assets that could not be
+     * cached (network error, non-200, non-cacheable content type).
+     * The UI uses `failedCount` to show a PARTIAL state + retry button instead
+     * of a fake "100 % ready".
+     */
+    const notifyProgress = async (
+      cachedCount,
+      totalCount,
+      done,
+      currentUrl,
+      failedCount = 0,
+    ) => {
       try {
         const clientList = await self.clients.matchAll({
           type: 'window',
@@ -199,6 +213,7 @@ self.addEventListener('message', (event) => {
             client.postMessage({
               type: 'KUNZ_WARM_PROGRESS',
               cachedCount,
+              failedCount,
               totalCount,
               percent,
               done,
@@ -217,29 +232,52 @@ self.addEventListener('message', (event) => {
         .then(async (cache) => {
           const totalCount = safeUrls.length;
           let cachedCount = 0;
-          await notifyProgress(0, totalCount, false, null);
+          let failedCount = 0;
+          await notifyProgress(0, totalCount, false, null, 0);
 
           for (const relativeUrl of safeUrls) {
+            let cachedSuccessfully = false;
             try {
               const existing = await cache.match(relativeUrl);
               if (existing) {
-                cachedCount += 1;
-                await notifyProgress(cachedCount, totalCount, false, relativeUrl);
-                continue;
-              }
-              const response = await fetch(relativeUrl, { credentials: 'same-origin' });
-              const parsed = new URL(relativeUrl, self.location.origin);
-              if (isSafeCacheableAssetResponse(parsed.pathname, response)) {
-                await cache.put(relativeUrl, response.clone());
+                cachedSuccessfully = true;
+              } else {
+                const response = await fetch(relativeUrl, { credentials: 'same-origin' });
+                const parsed = new URL(relativeUrl, self.location.origin);
+                if (isSafeCacheableAssetResponse(parsed.pathname, response)) {
+                  await cache.put(relativeUrl, response.clone());
+                  // Re-verify the asset is REALLY readable from the cache.
+                  const written = await cache.match(relativeUrl);
+                  cachedSuccessfully = Boolean(written);
+                }
               }
             } catch {
               // Offline or transient asset error: skip without aborting remaining assets
+              cachedSuccessfully = false;
             }
-            cachedCount += 1;
-            await notifyProgress(cachedCount, totalCount, false, relativeUrl);
+
+            if (cachedSuccessfully) {
+              cachedCount += 1;
+            } else {
+              failedCount += 1;
+            }
+            await notifyProgress(
+              cachedCount,
+              totalCount,
+              false,
+              relativeUrl,
+              failedCount,
+            );
           }
 
-          await notifyProgress(totalCount, totalCount, true, null);
+          // The final report carries the REAL counts — never a forced 100 %.
+          await notifyProgress(
+            cachedCount,
+            totalCount,
+            true,
+            null,
+            failedCount,
+          );
         })
         .catch(() => undefined),
     );

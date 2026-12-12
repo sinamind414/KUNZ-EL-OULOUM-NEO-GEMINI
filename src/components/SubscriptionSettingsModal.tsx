@@ -45,12 +45,15 @@ import {
 } from '../lib/dailyNotificationScheduler';
 import {
   DOMAIN_MAP,
+  PROGRAM_CHAPTERS,
   getProgramChapter,
   type DomainId,
   type ProgramChapterId,
 } from '../data/nationalProgramData';
 import {
   ANNUAL_PLAN_PRICE_DZD,
+  ENABLE_TRIO_OFFER_IN_BETA,
+  FREE_TIER_CHAPTER_IDS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_MAP,
   SUBSCRIPTION_OFFERS,
@@ -59,6 +62,7 @@ import {
   formatArabicShortDate,
   formatDzd,
   getBacSeasonExpiryLabelAr,
+  getSeasonalPlanLabelAr,
   getDomainsAccessList,
   getProgramUnlockSummary,
   getSubscriptionOffer,
@@ -73,8 +77,14 @@ import {
   checkPendingPaymentOnServer,
   performSecureLogout,
   submitPaymentVerificationToServer,
-  type PendingPaymentTicket,
 } from '../lib/entitlementClient';
+import {
+  clearPersistedPendingTicket,
+  loadPersistedPendingTicketAsync,
+  savePersistedPendingTicket,
+  savePersistedPendingTicketAsync,
+  type PendingTicketStatus,
+} from '../lib/pendingTicketStore';
 import {
   activateApkLicenseOnServer,
   clearApkBridgeMemoryState,
@@ -123,7 +133,15 @@ interface SubscriptionSettingsModalProps {
   onUpdateDailyNotificationPref: (next: DailyNotificationPreference) => void;
   onStartDaily3MinReview: () => void;
   onFallbackInAppReminder?: (message: string) => void;
-  onActivateSubscription: (next: SubscriptionState) => void;
+  /**
+   * VAGUE 3 (PAY-02): resolves to `true` ONLY when the activation was REALLY
+   * confirmed by the backend. The modal holds the "جارٍ التحقق والتفعيل…"
+   * state until this promise settles, and NEVER shows a success receipt
+   * before a real confirmation.
+   */
+  onActivateSubscription: (
+    next: SubscriptionState,
+  ) => void | Promise<boolean>;
   onCancelSubscription: () => void;
   onOpenUnlockedChapter: (domainId: DomainId, chapterId: ProgramChapterId) => void;
   onClose: () => void;
@@ -131,11 +149,64 @@ interface SubscriptionSettingsModalProps {
 
 type ModalScreen = 'overview' | 'storage' | 'payment' | 'receipt' | 'reminders' | 'admin';
 
+/**
+ * VAGUE 3 (PAY-02) — the in-memory view of a pending payment ticket.
+ *
+ * Only the opaque server identifiers (`requestId` / `claimSecret`) are durable.
+ * The masked payer label and the payment method are memory-only conveniences.
+ */
+interface ModalPendingTicket {
+  requestId: string;
+  claimSecret: string;
+  submittedAtIso: string;
+  requestedChapterId: ProgramChapterId | null;
+  status: PendingTicketStatus;
+  payerLabel?: string;
+  method?: PaymentMethodId;
+}
+
 const METHOD_ICON: Record<PaymentMethodId, typeof Smartphone> = {
   baridimob: Smartphone,
   edahabia: CreditCard,
   ccp: Building2,
 };
+
+/**
+ * VAGUE 3 (PAY-02): the three honest states of a pending payment request.
+ * `قيد المراجعة` = under review, `مقبول` = accepted (activation pending),
+ * `مرفوض` = rejected.
+ */
+export function pendingTicketStatusLabelAr(status: PendingTicketStatus): string {
+  if (status === 'approved') return 'مقبول';
+  if (status === 'rejected') return 'مرفوض';
+  return 'قيد المراجعة';
+}
+
+function pendingTicketStatusMessageAr(
+  status: PendingTicketStatus,
+  submittedAt: string,
+): string {
+  if (status === 'approved') {
+    return `تم قبول طلبك بتاريخ ${submittedAt} — اضغط "تحقق من حالة التفعيل الآن" لتفعيل اشتراكك على هذا الجهاز.`;
+  }
+  if (status === 'rejected') {
+    return `تم رفض الطلب بتاريخ ${submittedAt} — تواصل مع الإدارة أو أعد إرسال وصل صحيح.`;
+  }
+  return `طلبك بتاريخ ${submittedAt} لا يزال قيد المراجعة الأمنية من الإدارة — لا حاجة لإعادة الدفع.`;
+}
+
+/**
+ * Guards the restored `requestedChapterId`: only a real program chapter id is
+ * accepted, so a tampered storage entry can never navigate the student to an
+ * arbitrary location.
+ */
+const KNOWN_PROGRAM_CHAPTER_IDS: readonly string[] = PROGRAM_CHAPTERS.map(
+  (chapter) => chapter.id,
+);
+
+function isKnownProgramChapterId(value: string): value is ProgramChapterId {
+  return KNOWN_PROGRAM_CHAPTER_IDS.includes(value);
+}
 
 export function SubscriptionSettingsModal({
   isOpen,
@@ -185,10 +256,28 @@ export function SubscriptionSettingsModal({
   const [codeRedeemError, setCodeRedeemError] = useState<string | null>(null);
   const [isRedeemingCode, setIsRedeemingCode] = useState(false);
 
-  // Pending BaridiMob / Edahabia / CCP receipt ticket (held strictly in memory)
-  const [pendingTicket, setPendingTicket] = useState<PendingPaymentTicket | null>(null);
+  // Pending BaridiMob / Edahabia / CCP receipt ticket.
+  // VAGUE 3 (PAY-02): the ticket is NOT held only in React state anymore — it
+  // is persisted in the encrypted secure local storage so a student who closes
+  // the app (or loses the network) never has to pay twice.
+  const [pendingTicket, setPendingTicket] = useState<ModalPendingTicket | null>(
+    null,
+  );
   const [pendingStatusMsg, setPendingStatusMsg] = useState<string | null>(null);
   const [checkingTicket, setCheckingTicket] = useState(false);
+  /**
+   * TRUE while the final server-side activation validation is running.
+   * The success receipt is NEVER displayed before it resolves.
+   */
+  const [isActivating, setIsActivating] = useState(false);
+  /**
+   * Set when the final activation validation could not complete (network cut).
+   * The ticket is kept: the student is told to WAIT and RETRY, never to pay
+   * again.
+   */
+  const [activationWaitMsg, setActivationWaitMsg] = useState<string | null>(
+    null,
+  );
 
   // Web Crypto AES-256-GCM key lifecycle & secure logout state
   const [keyStatus, setKeyStatus] = useState<EncryptionKeyStatus>(() =>
@@ -211,17 +300,46 @@ export function SubscriptionSettingsModal({
   const processingTimerRef = useRef<number | null>(null);
   const inviteCopiedTimerRef = useRef<number | null>(null);
 
-  const selectedOffer = getSubscriptionOffer(selectedOfferId);
+  /**
+   * VAGUE 3 (CONV-01): the Trio offer is suspended during the public beta.
+   * The flag lives in `subscriptionEngine.ts` and is re-enabled in v1.2 by
+   * flipping it back to `true` — the typing and the server code are untouched.
+   */
+  const visibleOffers = SUBSCRIPTION_OFFERS.filter(
+    (offer) => offer.id !== 'trio' || ENABLE_TRIO_OFFER_IN_BETA,
+  );
+  const resolvedOfferId: SubscriptionOfferId =
+    selectedOfferId === 'trio' && !ENABLE_TRIO_OFFER_IN_BETA
+      ? 'individual'
+      : selectedOfferId;
+  const selectedOffer = getSubscriptionOffer(resolvedOfferId);
   const isActive = isSubscriptionActive(subscription);
   const managedDomains = getDomainsAccessList(subscription);
   const unlockSummary = getProgramUnlockSummary(subscription);
   const seasonExpiryLabel = getBacSeasonExpiryLabelAr();
-  const requestedChapter = requestedChapterId
-    ? getProgramChapter(requestedChapterId)
+  const seasonalPlanLabel = getSeasonalPlanLabelAr();
+  /**
+   * VAGUE 3 (PAY-02): the requested chapter is kept until the activation
+   * completes, so the student can be sent straight to the chapter they were
+   * viewing.
+   */
+  const effectiveRequestedChapterId: ProgramChapterId | null =
+    requestedChapterId ?? pendingTicket?.requestedChapterId ?? null;
+  const requestedChapter = effectiveRequestedChapterId
+    ? getProgramChapter(effectiveRequestedChapterId)
     : null;
   const requestedDomain = requestedChapter
     ? DOMAIN_MAP[requestedChapter.domainId]
     : null;
+  /**
+   * VAGUE 3 (CONV-01): when the modal is opened from a LOCKED chapter, the
+   * student sees a focused paywall: no technical tabs (Administration /
+   * Stockage / Keystore / SQLCipher), only the requested chapter, the free
+   * units reminder, the 890 DA individual offer and the activation paths.
+   * Opened directly from the Settings menu, the technical tabs stay available.
+   */
+  const isChapterUnlockContext = Boolean(effectiveRequestedChapterId);
+  const firstFreeChapterId = FREE_TIER_CHAPTER_IDS[0] ?? null;
 
   /**
    * Clears all sensitive payment inputs from React memory and actively scrubs
@@ -236,6 +354,36 @@ export function SubscriptionSettingsModal({
     setRevealedFields({});
     setRevealReceiptRef(false);
     purgeUnsafePaymentDataFromStorage();
+  };
+
+  /**
+   * VAGUE 3 (PAY-02): reloads the durable pending ticket from the encrypted
+   * secure local storage.
+   *
+   * The restored ticket carries ONLY the opaque server identifiers, the date of
+   * submission, the last known status and the requested chapter id. No CCP /
+   * BaridiMob coordinate is ever written to disk nor restored.
+   */
+  const restorePendingTicket = async () => {
+    const persisted = await loadPersistedPendingTicketAsync();
+    if (!persisted) return;
+    const restoredChapterId = persisted.requestedChapterId;
+    setPendingTicket({
+      requestId: persisted.requestId,
+      claimSecret: persisted.claimSecret,
+      submittedAtIso: persisted.submittedAtIso,
+      requestedChapterId:
+        restoredChapterId && isKnownProgramChapterId(restoredChapterId)
+          ? restoredChapterId
+          : null,
+      status: persisted.status,
+    });
+    setPendingStatusMsg(
+      pendingTicketStatusMessageAr(
+        persisted.status,
+        formatArabicShortDate(persisted.submittedAtIso),
+      ),
+    );
   };
 
   const handleSafeClose = () => {
@@ -256,6 +404,11 @@ export function SubscriptionSettingsModal({
       return;
     }
     purgeUnsafePaymentDataFromStorage();
+    /**
+     * VAGUE 3 (PAY-02): when the modal is opened from a locked chapter, the
+     * technical screens are not reachable — the student always lands on the
+     * focused paywall.
+     */
     setScreen(isActive && initialView === 'payment' ? 'overview' : initialView);
     setFieldErrors({});
     setServerPaymentError(null);
@@ -272,6 +425,14 @@ export function SubscriptionSettingsModal({
     setApkSnapshot(getActiveApkLicenseSnapshot());
     setTransferError(null);
     setTransferSuccessMsg(null);
+    setIsActivating(false);
+    setActivationWaitMsg(null);
+    /**
+     * VAGUE 3 (PAY-02): auto-reload the in-progress ticket so the student
+     * sees "قيد المراجعة" / "مقبول" / "مرفوض", the copyable reference and the
+     * verify button — without ever paying again.
+     */
+    void restorePendingTicket();
     void fetchApkSecurityConfig().then((cfg) => {
       if (cfg) setApkConfig(cfg);
     });
@@ -362,6 +523,8 @@ export function SubscriptionSettingsModal({
   };
 
   const handleCopyTrioInvite = async () => {
+    // VAGUE 3 (CONV-01): the Trio invitation is unavailable during the beta.
+    if (!ENABLE_TRIO_OFFER_IN_BETA) return;
     const inviteText = buildTrioShareInviteTextAr();
     try {
       if (
@@ -418,10 +581,35 @@ export function SubscriptionSettingsModal({
     }
 
     setActivationCodeInput('');
+    // VAGUE 3 (PAY-02): a redeemed code supersedes any pending receipt ticket.
+    clearPersistedPendingTicket();
     setPendingTicket(null);
+    setPendingStatusMsg(null);
+    setActivationWaitMsg(null);
     setApkSnapshot(res.apkSnapshot ?? getActiveApkLicenseSnapshot());
     purgeUnsafePaymentDataFromStorage();
-    onActivateSubscription(res.subscription);
+
+    // VAGUE 3 (PAY-02): the success receipt is NEVER displayed before the
+    // real, async, server-side entitlement validation has completed.
+    setIsActivating(true);
+    let activated = false;
+    try {
+      const activationResult = onActivateSubscription(res.subscription);
+      activated =
+        typeof activationResult === 'boolean'
+          ? activationResult
+          : await Promise.resolve(activationResult ?? true);
+    } catch {
+      activated = false;
+    }
+    setIsActivating(false);
+
+    if (!activated) {
+      setCodeRedeemError(
+        'تعذّر تأكيد تفعيل الكود على هذا الجهاز. تحقّق من الاتصال ثم أعد المحاولة.',
+      );
+      return;
+    }
     setScreen('receipt');
   };
 
@@ -480,30 +668,128 @@ export function SubscriptionSettingsModal({
 
     // SECURITY: Domains 2 & 3 remain LOCKED until server Admin verifies the receipt.
     // Wipe all sensitive in-memory payment fields immediately after submission.
-    setPendingTicket(res.ticket);
+    //
+    // VAGUE 3 (PAY-02): the ticket is persisted in the encrypted secure local
+    // storage so it survives a close / a crash / a network cut. ONLY the
+    // opaque server identifiers, the date, the status and the requested
+    // chapter id are stored — never the CCP / BaridiMob coordinates.
+    const nextTicket: ModalPendingTicket = {
+      requestId: res.ticket.requestId,
+      claimSecret: res.ticket.claimSecret,
+      submittedAtIso: res.ticket.submittedAtIso,
+      requestedChapterId: effectiveRequestedChapterId,
+      status: 'pending',
+      payerLabel: res.ticket.payerLabel,
+      method: res.ticket.method,
+    };
+    setPendingTicket(nextTicket);
+    setActivationWaitMsg(null);
     setPendingStatusMsg(
       'تم استلام وصل الدفع وإرساله للإدارة للتحقق الأمني. لن تُفتح المجالات إلا بعد التحقق الرسمي.',
     );
+    savePersistedPendingTicket({
+      requestId: nextTicket.requestId,
+      claimSecret: nextTicket.claimSecret,
+      submittedAtIso: nextTicket.submittedAtIso,
+      lastCheckedAtIso: null,
+      status: 'pending',
+      requestedChapterId: nextTicket.requestedChapterId,
+    });
+    void savePersistedPendingTicketAsync({
+      requestId: nextTicket.requestId,
+      claimSecret: nextTicket.claimSecret,
+      submittedAtIso: nextTicket.submittedAtIso,
+      lastCheckedAtIso: null,
+      status: 'pending',
+      requestedChapterId: nextTicket.requestedChapterId,
+    });
     wipeSensitivePaymentState();
     setScreen('overview');
   };
 
+  /**
+   * VAGUE 3 (PAY-02): explicitly cancels the pending ticket (the student does
+   * not want to wait anymore). The durable record is deleted so the student is
+   * never asked to pay again for a cancelled request.
+   */
+  const handleCancelPendingTicket = () => {
+    clearPersistedPendingTicket();
+    setPendingTicket(null);
+    setPendingStatusMsg(null);
+    setActivationWaitMsg(null);
+    setCheckingTicket(false);
+    setIsActivating(false);
+  };
+
+  /**
+   * VAGUE 3 (PAY-02): polls the server for the pending ticket and, ONLY when
+   * the server really confirms the activation, unlocks the subscription and
+   * shows the success receipt.
+   *
+   * Failure modes are strictly separated:
+   *   * network / server error  -> "wait and retry" state, ticket kept,
+   *                                NO false success, NO new payment asked.
+   *   * server says `pending`   -> "قيد المراجعة" state.
+   *   * server says `rejected`  -> "مرفوض" state (ticket kept for the record).
+   *   * server says `approved`  -> the final async entitlement validation runs
+   *                                behind the "جارٍ التحقق والتفعيل…" gate.
+   */
   const handleCheckPendingTicket = async () => {
-    if (!pendingTicket || checkingTicket) return;
+    if (!pendingTicket || checkingTicket || isActivating) return;
     setCheckingTicket(true);
     setPendingStatusMsg(null);
+    setActivationWaitMsg(null);
     const res = await checkPendingPaymentOnServer(pendingTicket);
     setCheckingTicket(false);
 
     if (!res.ok) {
-      setPendingStatusMsg(res.error ?? 'تعذّر التحقق من حالة الطلب.');
+      // Could not complete the check (network cut, server unavailable).
+      // WAIT + RETRY: the ticket is preserved and no payment is requested.
+      setPendingStatusMsg(
+        res.error ?? 'تعذّر التحقق من حالة الطلب — أعد المحاولة عند عودة الاتصال.',
+      );
+      setActivationWaitMsg(
+        'طلبك محفوظ ولا يحتاج إلى إعادة دفع. أعد المحاولة عند عودة الاتصال.',
+      );
       return;
     }
 
     if (res.paymentStatus === 'approved' && res.subscription) {
+      // --- ACTIVATION GATE ------------------------------------------------
+      // The success receipt is NEVER displayed before the real, async,
+      // server-side entitlement validation has completed.
+      setIsActivating(true);
+      setPendingStatusMsg(null);
+      let activated = false;
+      try {
+        const activationResult = onActivateSubscription(res.subscription);
+        activated =
+          typeof activationResult === 'boolean'
+            ? activationResult
+            : await Promise.resolve(activationResult ?? true);
+      } catch {
+        activated = false;
+      }
+      setIsActivating(false);
+
+      if (!activated) {
+        // The final validation could not be confirmed (usually a network cut).
+        // WAIT + RETRY, NO false success, NO re-payment request.
+        setPendingStatusMsg(
+          'تم قبول الطلب لدى الخادم، لكن تعذّر تأكيد التفعيل على هذا الجهاز.',
+        );
+        setActivationWaitMsg(
+          'طلبك محفوظ ولا يحتاج إلى إعادة دفع. أعد المحاولة عند عودة الاتصال لتفعيل الاشتراك.',
+        );
+        persistPendingTicketStatus('approved');
+        return;
+      }
+
+      // REALLY CONFIRMED: the durable record can be dropped.
+      clearPersistedPendingTicket();
       setPendingTicket(null);
       setPendingStatusMsg(null);
-      onActivateSubscription(res.subscription);
+      setActivationWaitMsg(null);
       setScreen('receipt');
       return;
     }
@@ -512,16 +798,46 @@ export function SubscriptionSettingsModal({
       setPendingStatusMsg(
         `تم رفض الطلب: ${res.rejectionReason ?? 'تعذّر مطابقة وصل الدفع.'}`,
       );
+      persistPendingTicketStatus('rejected');
       return;
     }
 
+    // Still under review.
     setPendingStatusMsg(
       'الطلب لا يزال قيد المراجعة الأمنية من الإدارة — أعد المحاولة بعد التحقق من التحويل.',
     );
+    persistPendingTicketStatus('pending');
+  };
+
+  /**
+   * Persists the latest known status of the pending ticket (dated), so the
+   * student sees an honest "قيد المراجعة" / "مقبول" / "مرفوض" state after a
+   * re-open of the modal.
+   */
+  const persistPendingTicketStatus = (status: PendingTicketStatus) => {
+    if (!pendingTicket) return;
+    const updated: ModalPendingTicket = { ...pendingTicket, status };
+    setPendingTicket(updated);
+    const payload = {
+      requestId: updated.requestId,
+      claimSecret: updated.claimSecret,
+      submittedAtIso: updated.submittedAtIso,
+      lastCheckedAtIso: new Date().toISOString(),
+      status,
+      requestedChapterId: updated.requestedChapterId,
+    };
+    savePersistedPendingTicket(payload);
+    void savePersistedPendingTicketAsync(payload);
   };
 
   const handleConfirmCancelSubscription = () => {
     onCancelSubscription();
+    // VAGUE 3 (PAY-02): an explicit cancellation also drops the durable
+    // pending ticket so the student is never asked to pay again.
+    clearPersistedPendingTicket();
+    setPendingTicket(null);
+    setPendingStatusMsg(null);
+    setActivationWaitMsg(null);
     setConfirmCancel(false);
     setKeyStatus(getActiveEncryptionKeyStatus());
     setScreen('overview');
@@ -533,8 +849,12 @@ export function SubscriptionSettingsModal({
     setKeysWipedMsg(null);
     wipeSensitivePaymentState();
     setActivationCodeInput('');
+    // VAGUE 3 (PAY-02): a secure logout also drops the durable pending ticket.
+    clearPersistedPendingTicket();
     setPendingTicket(null);
     setPendingStatusMsg(null);
+    setActivationWaitMsg(null);
+    setIsActivating(false);
     clearApkBridgeMemoryState();
     setApkSnapshot(null);
     await wipeLayer1PremiumCorePack();
@@ -594,7 +914,9 @@ export function SubscriptionSettingsModal({
                 className="truncate text-base font-extrabold text-stone-950 sm:text-lg dark:text-white"
               >
                 {screen === 'overview'
-                  ? 'إعدادات الاشتراك السنوي والحماية'
+                  ? isChapterUnlockContext
+                    ? 'فتح الوحدة المطلوبة'
+                    : 'إعدادات الاشتراك السنوي والحماية'
                   : screen === 'storage'
                     ? 'التخزين والأوفلاين · بنية 3 طبقات'
                     : screen === 'reminders'
@@ -607,7 +929,9 @@ export function SubscriptionSettingsModal({
               </h2>
               <p className="truncate text-xs font-medium text-stone-500 dark:text-slate-400">
                 {screen === 'overview'
-                  ? 'الوحدات 1–3 مجانية · فتح المناعة والاتصال العصبي والمجال 2 و 3 بالاشتراك'
+                  ? isChapterUnlockContext
+                    ? 'الوحدات 1–3 مجانية دائماً · فتح هذه الوحدة باشتراك موسمي واحد'
+                    : 'الوحدات 1–3 مجانية · فتح المناعة والاتصال العصبي والمجال 2 و 3 بالاشتراك'
                   : screen === 'storage'
                     ? 'حزمة النصوص (أقل من 1 م.ب) + اللوحات العلمية والصوتيات حسب الوحدة'
                     : screen === 'reminders'
@@ -635,11 +959,17 @@ export function SubscriptionSettingsModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
-          {/* Primary Settings Section Switcher (Subscription | Storage | Reminders | Admin) */}
-          {(screen === 'overview' ||
-            screen === 'storage' ||
-            screen === 'reminders' ||
-            screen === 'admin') && (
+          {/* Primary Settings Section Switcher (Subscription | Storage | Reminders | Admin)
+           * VAGUE 3 (CONV-01): when the modal is opened from a LOCKED chapter,
+           * the technical sections (Stockage / Administration / Keystore /
+           * SQLCipher) are NOT reachable — the student gets a focused paywall.
+           * Opened directly from the Settings menu, all the tabs stay available.
+           */}
+          {!isChapterUnlockContext &&
+            (screen === 'overview' ||
+              screen === 'storage' ||
+              screen === 'reminders' ||
+              screen === 'admin') && (
             <div
               role="tablist"
               aria-label="أقسام الإعدادات"
@@ -783,18 +1113,99 @@ export function SubscriptionSettingsModal({
                         <span className="font-extrabold">
                           {requestedChapter.code}: {requestedChapter.titleAr}
                         </span>{' '}
-                        مقفلة حالياً في النسخة المجانية. فعّل اشتراكك السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) لفتح وحدتي المناعة والاتصال العصبي والمجال 2 والمجال 3 فوراً.
+                        مقفلة حالياً في النسخة المجانية. فعّل اشتراكك السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) لفتح وحدتي المناعة والاتصال العصبي والمجال 2 والمجال 3 بعد مراجعة الإدارة (أو فوراً عبر كود التفعيل الرسمي).
                       </>
                     ) : (
                       <>
                         <span className="font-extrabold">
                           {requestedDomain.codeAr}: {requestedDomain.titleAr}
                         </span>{' '}
-                        ({requestedDomain.chapterIds.length} وحدات) مقفل حالياً في النسخة المجانية. فعّل اشتراكك السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) لفتح جميع الوحدات المقفلة فوراً.
+                        ({requestedDomain.chapterIds.length} وحدات) مقفل حالياً في النسخة المجانية. فعّل اشتراكك السنوي ({formatDzd(ANNUAL_PLAN_PRICE_DZD)}) لفتح جميع الوحدات المقفلة بعد مراجعة الإدارة (أو فوراً عبر كود التفعيل الرسمي).
                       </>
                     )}
                   </div>
                 </div>
+              )}
+
+              {/* VAGUE 3 (CONV-01) — FOCUSED CHAPTER-UNLOCK PANEL.
+               *
+               * When the modal is opened from a LOCKED chapter, the student
+               * gets ONE focused screen: the requested chapter, the honest
+               * reminder that U1–U3 stay free, the single 890 DA individual
+               * offer, and a "return to the free units" shortcut.
+               *
+               * The technical panels (Domains status list / APK security &
+               * transfer card / AES-256-GCM card) are hidden in this context —
+               * they remain fully reachable when the modal is opened directly
+               * from the Settings menu.
+               */}
+              {isChapterUnlockContext && requestedChapter && (
+                <section
+                  aria-label="فتح الوحدة المطلوبة"
+                  data-testid="chapter-unlock-focus-panel"
+                  className="space-y-3 rounded-2xl border border-teal-300/70 bg-teal-50/50 p-4 sm:p-5 dark:border-teal-600/40 dark:bg-teal-950/25"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-teal-900 dark:text-teal-200">
+                      <LockOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>الوحدة التي تريد فتحها</span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-stone-950 sm:text-lg dark:text-white">
+                      {requestedChapter.code}: {requestedChapter.titleAr}
+                    </h3>
+                    <p className="text-xs leading-relaxed text-stone-700 dark:text-slate-300">
+                      هذه الوحدة مقفلة في النسخة المجانية. تفعيل الاشتراك السنوي
+                      بـ {formatDzd(ANNUAL_PLAN_PRICE_DZD)} يفتحها مع بقية
+                      البرنامج (11 وحدة) والمنهجية التفاعلية، ويكون التفعيل
+                      بعد مراجعة الإدارة (أو فوراً عبر كود التفعيل الرسمي).
+                    </p>
+                  </div>
+
+                  {/* Honest reminder: the 3 free units stay free. */}
+                  <div
+                    data-testid="chapter-unlock-free-reminder"
+                    className="rounded-xl border border-emerald-300/70 bg-emerald-50/80 px-3.5 py-2.5 text-xs font-bold text-emerald-950 dark:border-emerald-600/40 dark:bg-emerald-950/30 dark:text-emerald-100"
+                  >
+                    <span className="font-extrabold">
+                      الوحدات 1 و2 و3 مجانية دائماً
+                    </span>{' '}
+                    — يمكنك متابعة هذه الوحدات الآن دون أي دفع.
+                  </div>
+
+                  {/* The single honest offer (890 DA, one payment). */}
+                  <div
+                    data-testid="chapter-unlock-offer-line"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-stone-950 dark:text-white">
+                        الاشتراك الفردي الشامل
+                      </p>
+                      <p className="text-[11px] font-semibold text-stone-500 dark:text-slate-400">
+                        {seasonalPlanLabel}
+                      </p>
+                    </div>
+                    <div className="text-2xl font-extrabold text-teal-800 tabular-nums dark:text-teal-300">
+                      {formatDzd(ANNUAL_PLAN_PRICE_DZD)}
+                    </div>
+                  </div>
+
+                  {/* Return to the free units (no payment required). */}
+                  {firstFreeChapterId && (
+                    <button
+                      type="button"
+                      data-testid="return-to-free-units-btn"
+                      onClick={() => {
+                        onClose();
+                        onOpenUnlockedChapter('d1', firstFreeChapterId);
+                      }}
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-xs font-extrabold text-stone-800 transition-colors hover:border-teal-600 hover:text-teal-800 sm:w-auto sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-teal-400 dark:hover:text-teal-300"
+                    >
+                      <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>العودة إلى الوحدات المجانية (و1–و3)</span>
+                    </button>
+                  )}
+                </section>
               )}
 
               {/* Annual Subscription Plan Card (Option B: 890 DA All-Inclusive + 2,250 DA Pack Trio) */}
@@ -839,8 +1250,8 @@ export function SubscriptionSettingsModal({
 
                     <p className="text-xs leading-relaxed text-stone-600 sm:text-sm dark:text-slate-300">
                       {isActive
-                        ? 'يمكنك الآن الوصول غير المحدود إلى المجال 1 (5 وحدات كاملة) والمجال 2 (التحولات الطاقوية) والمجال 3 (التكتونية العامة) بجميع الوحدات الـ 11 حتى نهاية جوان بعد امتحان البكالوريا.'
-                        : `باقتان واضحتان وشاملتان لكل البرنامج (11 وحدة) + المنهجية التفاعلية الكاملة + الباكالوريات التجريبية بدون إنترنت حتى نهاية جوان (${seasonExpiryLabel}).`}
+                        ? 'يمكنك الآن الوصول غير المحدود إلى المجال 1 (5 وحدات كاملة، منها الوحدات 1 إلى 3 مجانية دائماً) والمجال 2 (التحولات الطاقوية) والمجال 3 (التكتونية العامة) بجميع الوحدات الـ 11 حتى نهاية جوان بعد امتحان البكالوريا.'
+                        : `باقة واحدة واضحة وشاملة لكل البرنامج (11 وحدة) + المنهجية التفاعلية الكاملة + الباكالوريات التجريبية بدون إنترنت حتى نهاية جوان (${seasonExpiryLabel}).`}
                     </p>
                   </div>
 
@@ -856,16 +1267,23 @@ export function SubscriptionSettingsModal({
                   )}
                 </div>
 
-                {/* Option B: 2 All-Inclusive Offers Selector (Individual 890 DA & Pack Trio 2,250 DA) */}
+                {/* Option B: All-Inclusive Offers Selector.
+                 * VAGUE 3 (CONV-01): the Trio offer is hidden during the public
+                 * beta (ENABLE_TRIO_OFFER_IN_BETA = false). Its selector, its
+                 * recap and its parent invitation are all suppressed. The
+                 * offer can be re-enabled in v1.2 by flipping the flag.
+                 */}
                 {!isActive && (
                   <div
                     role="radiogroup"
                     aria-label="خيارات باقات الاشتراك الشامل"
                     data-testid="subscription-offers-grid"
-                    className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"
+                    className={`mt-4 grid grid-cols-1 gap-3 ${
+                      visibleOffers.length > 1 ? 'sm:grid-cols-2' : ''
+                    }`}
                   >
-                    {SUBSCRIPTION_OFFERS.map((offer) => {
-                      const isSelected = selectedOfferId === offer.id;
+                    {visibleOffers.map((offer) => {
+                      const isSelected = resolvedOfferId === offer.id;
                       const isTrio = offer.id === 'trio';
                       return (
                         <div
@@ -921,10 +1339,15 @@ export function SubscriptionSettingsModal({
                                   <span className="text-2xl font-extrabold text-stone-950 tabular-nums dark:text-white">
                                     {formatDzd(offer.priceDzd)}
                                   </span>
+                                  {/* VAGUE 3 (PAY-01): the misleading fixed
+                                   * "99 دج / شهر" display is gone. The honest
+                                   * wording is the seasonal package label:
+                                   * "باقة البكالوريا • 890 دج دفعة واحدة •
+                                   * صالحة حتى 30 جوان <سنة الموسم>". */}
                                   <span className="text-xs font-bold text-teal-800 tabular-nums dark:text-teal-300">
                                     {isTrio
                                       ? `${formatDzd(offer.pricePerStudentDzd)} / تلميذ`
-                                      : `${formatDzd(offer.monthlyEquivDzd)} / شهر`}
+                                      : 'دفعة واحدة'}
                                   </span>
                                 </div>
                                 <p className="mt-0.5 text-[11px] font-semibold text-stone-500 tabular-nums dark:text-slate-400">
@@ -950,7 +1373,10 @@ export function SubscriptionSettingsModal({
                             </div>
                           </button>
 
-                          {isTrio && (
+                          {/* VAGUE 3 (CONV-01): the Trio parent invitation is
+                           * suppressed together with the Trio offer itself
+                           * during the public beta. */}
+                          {isTrio && ENABLE_TRIO_OFFER_IN_BETA && (
                             <div className="border-t border-stone-200/80 bg-white/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
                               <button
                                 type="button"
@@ -1023,16 +1449,24 @@ export function SubscriptionSettingsModal({
                   </div>
                 )}
 
-                {/* Pending Payment Verification Ticket Card */}
+                {/* Pending Payment Verification Ticket Card.
+                 * VAGUE 3 (PAY-02): the ticket survives a close / a crash /
+                 * a network cut. It shows the honest status (قيد المراجعة /
+                 * مقبول / مرفوض), a COPYABLE reference, the verify button and
+                 * an explicit cancel action. The success receipt is NEVER
+                 * shown from this card. */}
                 {!isActive && pendingTicket && (
                   <div
                     data-testid="pending-payment-ticket-card"
+                    data-ticket-status={pendingTicket.status}
                     className="mt-4 space-y-2.5 rounded-xl border border-amber-300/90 bg-amber-50/80 p-3.5 dark:border-amber-500/40 dark:bg-amber-950/30"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-900 dark:text-amber-200">
                         <Clock className="h-4 w-4" aria-hidden="true" />
-                        <span>طلب تفعيل قيد المراجعة الأمنية</span>
+                        <span data-testid="pending-payment-status-label">
+                          طلب تفعيل · {pendingTicketStatusLabelAr(pendingTicket.status)}
+                        </span>
                       </span>
                       <span
                         dir="ltr"
@@ -1042,6 +1476,29 @@ export function SubscriptionSettingsModal({
                         {pendingTicket.requestId}
                       </span>
                     </div>
+
+                    {/* Copyable reference (VAGUE 3 / PAY-02) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold text-amber-900/90 dark:text-amber-200/90">
+                        مرجع الطلب (يمكن نسخه):
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="copy-pending-request-id-btn"
+                        onClick={() => {
+                          try {
+                            void navigator.clipboard?.writeText(pendingTicket.requestId);
+                          } catch {
+                            // Clipboard may be restricted in preview iframes.
+                          }
+                        }}
+                        className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-0.5 font-mono text-[11px] font-extrabold text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-600 dark:bg-slate-900 dark:text-amber-200"
+                      >
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span dir="ltr">{pendingTicket.requestId}</span>
+                      </button>
+                    </div>
+
                     {pendingTicket.payerLabel && (
                       <p className="text-[11px] font-bold text-amber-900/90 dark:text-amber-200/90">
                         الحساب المعمّى:{' '}
@@ -1059,19 +1516,56 @@ export function SubscriptionSettingsModal({
                         {pendingStatusMsg}
                       </p>
                     )}
-                    <button
-                      type="button"
-                      disabled={checkingTicket}
-                      data-testid="check-payment-status-btn"
-                      onClick={() => void handleCheckPendingTicket()}
-                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 disabled:opacity-60 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
-                    >
-                      <RefreshCw
-                        className={`h-3.5 w-3.5 ${checkingTicket ? 'animate-spin' : ''}`}
-                        aria-hidden="true"
-                      />
-                      <span>تحقق من حالة التفعيل الآن</span>
-                    </button>
+
+                    {/* ACTIVATION GATE (VAGUE 3 / PAY-02) */}
+                    {isActivating && (
+                      <p
+                        role="status"
+                        data-testid="activation-pending-banner"
+                        className="flex items-center gap-1.5 rounded-lg border border-teal-300 bg-teal-50/80 px-2.5 py-1.5 text-xs font-extrabold text-teal-950 dark:border-teal-600 dark:bg-teal-950/40 dark:text-teal-100"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        <span>جارٍ التحقق والتفعيل…</span>
+                      </p>
+                    )}
+
+                    {/* WAIT + RETRY (VAGUE 3 / PAY-02): no false success and
+                     * never a new payment request. */}
+                    {activationWaitMsg && (
+                      <p
+                        role="status"
+                        data-testid="activation-wait-retry-notice"
+                        className="rounded-lg border border-amber-300 bg-amber-50/90 px-2.5 py-1.5 text-xs font-bold text-amber-950 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-100"
+                      >
+                        {activationWaitMsg}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={checkingTicket || isActivating}
+                        data-testid="check-payment-status-btn"
+                        onClick={() => void handleCheckPendingTicket()}
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 disabled:opacity-60 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+                      >
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${checkingTicket ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        <span>تحقق من حالة التفعيل الآن</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={checkingTicket || isActivating}
+                        data-testid="cancel-pending-ticket-btn"
+                        onClick={handleCancelPendingTicket}
+                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3.5 py-1.5 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>إلغاء الطلب</span>
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -1180,7 +1674,7 @@ export function SubscriptionSettingsModal({
                           className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-300 bg-rose-50/80 px-3 py-2 dark:border-rose-500/40 dark:bg-rose-950/30"
                         >
                           <span className="text-xs font-bold text-rose-900 dark:text-rose-200">
-                            سيتم قفل المجال 2 والمجال 3 مجدداً والإبقاء على المجال 1 مجاناً. هل تؤكد؟
+                            سيتم قفل المجال 2 والمجال 3 مجدداً. تبقى الوحدات 1 إلى 3 من المجال 1 مجانية دائماً، وتُقفل وحدتا المناعة والاتصال العصبي. هل تؤكد؟
                           </span>
                           <button
                             type="button"
@@ -1203,335 +1697,352 @@ export function SubscriptionSettingsModal({
                   )}
                 </div>
 
-                {/* Algerian Parents WhatsApp Pitch Card (890 DA / Pack Trio) */}
+                {/* Algerian Parents WhatsApp Pitch Card (890 DA).
+                 * VAGUE 3 (CONV-01): the card never advertises the Trio offer
+                 * while the Trio pack is suspended in the public beta. */}
                 {!isActive && (
                   <ParentsWhatsappPitchCard
-                    offerId={selectedOfferId}
+                    offerId={resolvedOfferId}
                     requestedUnitTitleAr={requestedChapter?.titleAr ?? null}
                   />
                 )}
               </section>
 
-              {/* Domains 1, 2, 3 Lock/Unlock Status List */}
-              <section
-                aria-label="حالة المجالات الدراسية 1 و 2 و 3"
-                data-testid="settings-units-status-list"
-                className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-4 py-3 sm:px-5 dark:border-slate-800">
-                  <h3 className="text-sm font-extrabold text-stone-950 dark:text-white">
-                    حالة المجالات الدراسية (المجال 1 · المجال 2 · المجال 3)
-                  </h3>
-                  <span
-                    data-testid="settings-units-unlocked-ratio"
-                    className="text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400"
-                  >
-                    {unlockSummary.unlockedCount} / {unlockSummary.totalCount} وحدة مفتوحة في المنهاج
-                  </span>
-                </div>
-
-                <ul className="divide-y divide-stone-200/80 dark:divide-slate-800">
-                  {managedDomains.map((dom) => {
-                    const statusText = dom.isFreeTier
-                      ? isActive
-                        ? 'مفتوح بالكامل · 5 وحدات'
-                        : 'و1–و3 مجانية · و4 و و5 بالاشتراك'
-                      : dom.isUnlocked
-                        ? 'مفتوح · اشتراك مفعّل'
-                        : 'مقفل · يتطلب الاشتراك';
-
-                    return (
-                      <li
-                        key={dom.domainId}
-                        data-testid={`settings-domain-row-${dom.domainNumber}`}
-                        data-domain-unlocked={dom.isUnlocked ? 'true' : 'false'}
-                        className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
-                      >
-                        <div className="flex min-w-0 items-start gap-3">
-                          <span
-                            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                              dom.isUnlocked
-                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                                : 'bg-stone-100 text-stone-500 dark:bg-slate-800 dark:text-slate-400'
-                            }`}
-                          >
-                            {dom.isUnlocked ? (
-                              <LockOpen className="h-4.5 w-4.5" aria-hidden="true" />
-                            ) : (
-                              <Lock className="h-4.5 w-4.5" aria-hidden="true" />
-                            )}
-                          </span>
-
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold">
-                              <span className="text-stone-500 dark:text-slate-400">
-                                {dom.codeAr} · {dom.trimesterAr}
-                              </span>
-                              <span aria-hidden="true" className="text-stone-300 dark:text-slate-600">
-                                ·
-                              </span>
-                              <span
-                                data-testid={`settings-domain-status-${dom.domainNumber}`}
-                                className={
-                                  dom.isUnlocked
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-amber-700 dark:text-amber-400'
-                                }
-                              >
-                                {statusText}
-                              </span>
-                            </div>
-                            <p className="text-sm font-extrabold text-stone-950 dark:text-white">
-                              {dom.titleAr}
-                            </p>
-                            <p className="text-[11px] font-semibold text-stone-500 tabular-nums dark:text-slate-400">
-                              {dom.unitsCount} وحدات دراسية · {dom.hours} سا في التدرّج الوطني
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center justify-end">
-                          {dom.isUnlocked ? (
-                            <button
-                              type="button"
-                              data-testid={`settings-open-domain-${dom.domainNumber}`}
-                              onClick={() => {
-                                onClose();
-                                onOpenUnlockedChapter(dom.domainId, dom.firstChapterId);
-                              }}
-                              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-1.5 text-xs font-extrabold text-stone-800 transition-colors hover:border-teal-600 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-teal-400 dark:hover:text-teal-300"
-                            >
-                              <span>فتح المجال</span>
-                              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              data-testid={`settings-unlock-domain-${dom.domainNumber}`}
-                              onClick={handleStartPayment}
-                              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-stone-900 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-700 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-                            >
-                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>افتح بالاشتراك</span>
-                            </button>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                <div className="border-t border-stone-200/80 bg-stone-50/70 px-4 py-2.5 text-xs font-medium text-stone-600 sm:px-5 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                  {isActive
-                    ? 'جميع المجالات الدراسية الثلاثة (5 وحدات بروتينات + 3 وحدات طاقة + 3 وحدات تكتونية) مفتوحة بالكامل.'
-                    : `الوحدات 1 إلى 3 من المجال 1 مجانية دائماً. تفعيل الاشتراك السنوي بـ ${formatDzd(ANNUAL_PLAN_PRICE_DZD)} يفتح فوراً و4 (المناعة) و و5 (الاتصال العصبي) والمجال 2 (3 وحدات) والمجال 3 (3 وحدات).`}
-                </div>
-              </section>
-
-              {/* Android APK v1 Anti-Piracy & 1-Season Device Transfer Card */}
-              <section
-                aria-label="حماية APK ضد القرصنة ونقل الاشتراك إلى هاتف جديد"
-                data-testid="apk-security-transfer-card"
-                className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-start gap-1.5 text-xs font-extrabold text-stone-950 dark:text-white">
-                      <Smartphone
-                        className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
-                        aria-hidden="true"
-                      />
-                      <span>بنية حماية v1 Android (APK) · عمل 100% دون إنترنت بعد التفعيل</span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
-                      تحقّق أولي مرن خلال ثانيتين عبر{' '}
-                      <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                        Play Integrity (BASIC)
-                      </strong>{' '}
-                      مع دعم هواتف Huawei دون Google Play، ثم شهادة{' '}
-                      <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                        Ed25519
-                      </strong>{' '}
-                      مقيّدة بجهازك ومفتاح{' '}
-                      <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                        SQLCipher
-                      </strong>{' '}
-                      يُختَم داخل{' '}
-                      <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                        Android Keystore
-                      </strong>{' '}
-                      لمنع مشاركة الأكواد أو فك التشفير على Telegram.
-                    </p>
+              {/* Domains 1, 2, 3 Lock/Unlock Status List.
+               * VAGUE 3 (CONV-01): hidden in the focused chapter-unlock
+               * context — the student sees only the requested chapter, the
+               * free-units reminder and the 890 DA offer. */}
+              {!isChapterUnlockContext && (
+                <section
+                  aria-label="حالة المجالات الدراسية 1 و 2 و 3"
+                  data-testid="settings-units-status-list"
+                  className="overflow-hidden rounded-2xl border border-stone-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-4 py-3 sm:px-5 dark:border-slate-800">
+                    <h3 className="text-sm font-extrabold text-stone-950 dark:text-white">
+                      حالة المجالات الدراسية (المجال 1 · المجال 2 · المجال 3)
+                    </h3>
+                    <span
+                      data-testid="settings-units-unlocked-ratio"
+                      className="text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400"
+                    >
+                      {unlockSummary.unlockedCount} / {unlockSummary.totalCount} وحدة مفتوحة في المنهاج
+                    </span>
                   </div>
 
-                  <button
-                    type="button"
-                    data-testid="apk-transfer-toggle-btn"
-                    aria-expanded={showTransferForm}
-                    onClick={() => {
-                      setShowTransferForm((prev) => !prev);
-                      setTransferError(null);
-                    }}
-                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-300 bg-teal-50/80 px-3 py-1.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/25"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>نقل لهاتف جديد (1× في الموسم)</span>
-                  </button>
-                </div>
+                  <ul className="divide-y divide-stone-200/80 dark:divide-slate-800">
+                    {managedDomains.map((dom) => {
+                      const statusText = dom.isFreeTier
+                        ? isActive
+                          ? 'مفتوح بالكامل · 5 وحدات (و1–و3 مجانية دائماً)'
+                          : 'و1–و3 مجانية · و4 و و5 بالاشتراك'
+                        : dom.isUnlocked
+                          ? 'مفتوح · اشتراك مفعّل'
+                          : 'مقفل · يتطلب الاشتراك';
 
-                {/* Live Offline Certificate / Policy Status Strip */}
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-200/80 pt-2.5 text-[11px] font-bold text-stone-600 tabular-nums dark:border-slate-800 dark:text-slate-300">
-                  <span>
-                    بصمة المفتاح العمومي:{' '}
-                    <strong dir="ltr" className="font-mono font-extrabold text-stone-900 dark:text-white">
-                      {apkSnapshot?.publicKeyFingerprint ?? apkConfig?.publicKeyFingerprint ?? 'Ed25519'}
-                    </strong>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    سياسة النقل:{' '}
-                    <strong className="font-extrabold text-teal-800 dark:text-teal-300">
-                      {apkSnapshot
-                        ? `${apkSnapshot.transfersUsed}/${apkSnapshot.maxTransfers} مستعمل`
-                        : '1 نقل مسموح في الموسم'}
-                    </strong>
-                  </span>
-                  {apkSnapshot && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        مفتاح SQLCipher:{' '}
-                        <strong
-                          dir="ltr"
-                          data-testid="apk-sealed-key-id"
-                          className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400"
+                      return (
+                        <li
+                          key={dom.domainId}
+                          data-testid={`settings-domain-row-${dom.domainNumber}`}
+                          data-domain-unlocked={dom.isUnlocked ? 'true' : 'false'}
+                          className="flex flex-col justify-between gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
                         >
-                          {apkSnapshot.sqlCipherKeyId}
-                        </strong>
-                      </span>
-                    </>
-                  )}
-                </div>
+                          <div className="flex min-w-0 items-start gap-3">
+                            <span
+                              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                                dom.isUnlocked
+                                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                  : 'bg-stone-100 text-stone-500 dark:bg-slate-800 dark:text-slate-400'
+                              }`}
+                            >
+                              {dom.isUnlocked ? (
+                                <LockOpen className="h-4.5 w-4.5" aria-hidden="true" />
+                              ) : (
+                                <Lock className="h-4.5 w-4.5" aria-hidden="true" />
+                              )}
+                            </span>
 
-                {showTransferForm && (
-                  <form
-                    onSubmit={(e) => void handleTransferLicenseToDevice(e)}
-                    data-testid="apk-transfer-form"
-                    className="space-y-2.5 rounded-xl border border-stone-200 bg-[#FAFAF9] p-3.5 dark:border-slate-800 dark:bg-slate-950/75"
-                  >
-                    <div className="space-y-0.5">
-                      <label
-                        htmlFor="apk-transfer-code-input"
-                        className="block text-xs font-extrabold text-stone-900 dark:text-white"
-                      >
-                        غيّرت هاتفك أو فرمتّه قبل الباك؟ انقل اشتراكك مرة واحدة في الموسم:
-                      </label>
-                      <p className="text-[11px] font-medium text-stone-500 dark:text-slate-400">
-                        عند تأكيد النقل يُلغى الترخيص تلقائياً على الهاتف السابق ويُصدر مفتاح SQLCipher وشهادة Ed25519 جديدة لهذا الجهاز.
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-bold">
+                                <span className="text-stone-500 dark:text-slate-400">
+                                  {dom.codeAr} · {dom.trimesterAr}
+                                </span>
+                                <span aria-hidden="true" className="text-stone-300 dark:text-slate-600">
+                                  ·
+                                </span>
+                                <span
+                                  data-testid={`settings-domain-status-${dom.domainNumber}`}
+                                  className={
+                                    dom.isUnlocked
+                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      : 'text-amber-700 dark:text-amber-400'
+                                  }
+                                >
+                                  {statusText}
+                                </span>
+                              </div>
+                              <p className="text-sm font-extrabold text-stone-950 dark:text-white">
+                                {dom.titleAr}
+                              </p>
+                              <p className="text-[11px] font-semibold text-stone-500 tabular-nums dark:text-slate-400">
+                                {dom.unitsCount} وحدات دراسية · {dom.hours} سا في التدرّج الوطني
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center justify-end">
+                            {dom.isUnlocked ? (
+                              <button
+                                type="button"
+                                data-testid={`settings-open-domain-${dom.domainNumber}`}
+                                onClick={() => {
+                                  onClose();
+                                  onOpenUnlockedChapter(dom.domainId, dom.firstChapterId);
+                                }}
+                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-1.5 text-xs font-extrabold text-stone-800 transition-colors hover:border-teal-600 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-teal-400 dark:hover:text-teal-300"
+                              >
+                                <span>فتح المجال</span>
+                                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                data-testid={`settings-unlock-domain-${dom.domainNumber}`}
+                                onClick={handleStartPayment}
+                                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-stone-900 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-700 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                              >
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>افتح بالاشتراك</span>
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  <div className="border-t border-stone-200/80 bg-stone-50/70 px-4 py-2.5 text-xs font-medium text-stone-600 sm:px-5 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                    {isActive
+                      ? 'جميع المجالات الدراسية الثلاثة (5 وحدات بروتينات + 3 وحدات طاقة + 3 وحدات تكتونية) مفتوحة بالكامل. الوحدات 1 إلى 3 من المجال 1 مجانية دائماً، والوحدات المتبقية مفتوحة بفضل الاشتراك السنوي.'
+                      : `الوحدات 1 إلى 3 من المجال 1 مجانية دائماً. تفعيل الاشتراك السنوي بـ ${formatDzd(ANNUAL_PLAN_PRICE_DZD)} يفتح — بعد مراجعة الإدارة — و4 (المناعة) و و5 (الاتصال العصبي) والمجال 2 (3 وحدات) والمجال 3 (3 وحدات).`}
+                  </div>
+                </section>
+              )}
+
+              {/* Android APK v1 Anti-Piracy & 1-Season Device Transfer Card.
+               * VAGUE 3 (CONV-01): hidden in the focused chapter-unlock
+               * context — the Keystore / SQLCipher / device-transfer
+               * technical panel is only reachable from the Settings menu. */}
+              {!isChapterUnlockContext && (
+                <section
+                  aria-label="حماية APK ضد القرصنة ونقل الاشتراك إلى هاتف جديد"
+                  data-testid="apk-security-transfer-card"
+                  className="space-y-3 rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-start">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-start gap-1.5 text-xs font-extrabold text-stone-950 dark:text-white">
+                        <Smartphone
+                          className="mt-0.5 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400"
+                          aria-hidden="true"
+                        />
+                        <span>بنية حماية v1 Android (APK) · عمل 100% دون إنترنت بعد التفعيل</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
+                        تحقّق أولي مرن خلال ثانيتين عبر{' '}
+                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                          Play Integrity (BASIC)
+                        </strong>{' '}
+                        مع دعم هواتف Huawei دون Google Play، ثم شهادة{' '}
+                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                          Ed25519
+                        </strong>{' '}
+                        مقيّدة بجهازك ومفتاح{' '}
+                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                          SQLCipher
+                        </strong>{' '}
+                        يُختَم داخل{' '}
+                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                          Android Keystore
+                        </strong>{' '}
+                        لمنع مشاركة الأكواد أو فك التشفير على Telegram.
                       </p>
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input
-                        id="apk-transfer-code-input"
-                        type="text"
-                        dir="ltr"
-                        autoComplete="off"
-                        spellCheck={false}
-                        data-testid="apk-transfer-code-input"
-                        value={transferCodeInput}
-                        disabled={isTransferring}
-                        onChange={(e) => {
-                          setTransferCodeInput(e.target.value);
-                          setTransferError(null);
-                        }}
-                        placeholder="KUNZ-XXXX-XXXX-XXXX"
-                        className="min-h-[40px] flex-1 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-left font-mono text-sm font-extrabold uppercase tracking-wider text-stone-950 outline-none focus:border-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-teal-400"
-                      />
-                      <button
-                        type="submit"
-                        disabled={isTransferring}
-                        data-testid="apk-transfer-submit-btn"
-                        className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-4 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-                      >
-                        {isTransferring ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        <span>تأكيد النقل وإلغاء القديم</span>
-                      </button>
-                    </div>
 
-                    {transferError && (
-                      <p
-                        role="alert"
-                        data-testid="apk-transfer-error"
-                        className="text-xs font-bold text-rose-600 dark:text-rose-400"
-                      >
-                        {transferError}
-                      </p>
-                    )}
-                  </form>
-                )}
-
-                {transferSuccessMsg && (
-                  <p
-                    role="status"
-                    data-testid="apk-transfer-success"
-                    className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-bold text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200"
-                  >
-                    {transferSuccessMsg}
-                  </p>
-                )}
-              </section>
-
-              {/* Web Crypto AES-256-GCM Storage Encryption & Secure Logout Card */}
-              <section
-                aria-label="تشفير التخزين المحلي وإدارة مفاتيح الجلسة"
-                data-testid="aes-gcm-security-card"
-                className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-teal-800 dark:text-teal-300">
-                      <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>تشفير البيانات المحلية (AES-256-GCM · Web Crypto API)</span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
-                      تُشفَّر بيانات التقدّم والمحادثات في التخزين المحلي عبر{' '}
-                      <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                        {keyStatus.algorithm}
-                      </strong>{' '}
-                      بمفاتيح غير قابلة للاستخراج محفوظة في الذاكرة فقط (لا تُخزَّن المفاتيح أبداً في المتصفح وتُمحى فوراً عند تسجيل الخروج).
-                    </p>
+                    <button
+                      type="button"
+                      data-testid="apk-transfer-toggle-btn"
+                      aria-expanded={showTransferForm}
+                      onClick={() => {
+                        setShowTransferForm((prev) => !prev);
+                        setTransferError(null);
+                      }}
+                      className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-teal-300 bg-teal-50/80 px-3 py-1.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/25"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>نقل لهاتف جديد (1× في الموسم)</span>
+                    </button>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={loggingOut}
-                    data-testid="secure-logout-wipe-keys-btn"
-                    onClick={() => void handleSecureLogoutAndWipeKeys()}
-                    className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-xs font-extrabold text-stone-800 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-rose-500/50 dark:hover:bg-rose-950/30 dark:hover:text-rose-300"
-                  >
-                    {loggingOut ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {/* Live Offline Certificate / Policy Status Strip */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-stone-200/80 pt-2.5 text-[11px] font-bold text-stone-600 tabular-nums dark:border-slate-800 dark:text-slate-300">
+                    <span>
+                      بصمة المفتاح العمومي:{' '}
+                      <strong dir="ltr" className="font-mono font-extrabold text-stone-900 dark:text-white">
+                        {apkSnapshot?.publicKeyFingerprint ?? apkConfig?.publicKeyFingerprint ?? 'Ed25519'}
+                      </strong>
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      سياسة النقل:{' '}
+                      <strong className="font-extrabold text-teal-800 dark:text-teal-300">
+                        {apkSnapshot
+                          ? `${apkSnapshot.transfersUsed}/${apkSnapshot.maxTransfers} مستعمل`
+                          : '1 نقل مسموح في الموسم'}
+                      </strong>
+                    </span>
+                    {apkSnapshot && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          مفتاح SQLCipher:{' '}
+                          <strong
+                            dir="ltr"
+                            data-testid="apk-sealed-key-id"
+                            className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400"
+                          >
+                            {apkSnapshot.sqlCipherKeyId}
+                          </strong>
+                        </span>
+                      </>
                     )}
-                    <span>تسجيل الخروج ومسح مفاتيح التشفير</span>
-                  </button>
-                </div>
+                  </div>
 
-                {keysWipedMsg && (
-                  <p
-                    role="status"
-                    data-testid="keys-wiped-confirmation"
-                    className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-bold text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200"
-                  >
-                    {keysWipedMsg}
-                  </p>
-                )}
-              </section>
+                  {showTransferForm && (
+                    <form
+                      onSubmit={(e) => void handleTransferLicenseToDevice(e)}
+                      data-testid="apk-transfer-form"
+                      className="space-y-2.5 rounded-xl border border-stone-200 bg-[#FAFAF9] p-3.5 dark:border-slate-800 dark:bg-slate-950/75"
+                    >
+                      <div className="space-y-0.5">
+                        <label
+                          htmlFor="apk-transfer-code-input"
+                          className="block text-xs font-extrabold text-stone-900 dark:text-white"
+                        >
+                          غيّرت هاتفك أو فرمتّه قبل الباك؟ انقل اشتراكك مرة واحدة في الموسم:
+                        </label>
+                        <p className="text-[11px] font-medium text-stone-500 dark:text-slate-400">
+                          عند تأكيد النقل يُلغى الترخيص تلقائياً على الهاتف السابق ويُصدر مفتاح SQLCipher وشهادة Ed25519 جديدة لهذا الجهاز.
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <input
+                          id="apk-transfer-code-input"
+                          type="text"
+                          dir="ltr"
+                          autoComplete="off"
+                          spellCheck={false}
+                          data-testid="apk-transfer-code-input"
+                          value={transferCodeInput}
+                          disabled={isTransferring}
+                          onChange={(e) => {
+                            setTransferCodeInput(e.target.value);
+                            setTransferError(null);
+                          }}
+                          placeholder="KUNZ-XXXX-XXXX-XXXX"
+                          className="min-h-[40px] flex-1 rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-left font-mono text-sm font-extrabold uppercase tracking-wider text-stone-950 outline-none focus:border-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-teal-400"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isTransferring}
+                          data-testid="apk-transfer-submit-btn"
+                          className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-4 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                        >
+                          {isTransferring ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          <span>تأكيد النقل وإلغاء القديم</span>
+                        </button>
+                      </div>
+
+                      {transferError && (
+                        <p
+                          role="alert"
+                          data-testid="apk-transfer-error"
+                          className="text-xs font-bold text-rose-600 dark:text-rose-400"
+                        >
+                          {transferError}
+                        </p>
+                      )}
+                    </form>
+                  )}
+
+                  {transferSuccessMsg && (
+                    <p
+                      role="status"
+                      data-testid="apk-transfer-success"
+                      className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-bold text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200"
+                    >
+                      {transferSuccessMsg}
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {/* Web Crypto AES-256-GCM Storage Encryption & Secure Logout Card.
+               * VAGUE 3 (CONV-01): hidden in the focused chapter-unlock
+               * context — the key-lifecycle / secure-logout technical panel
+               * is only reachable from the Settings menu. */}
+              {!isChapterUnlockContext && (
+                <section
+                  aria-label="تشفير التخزين المحلي وإدارة مفاتيح الجلسة"
+                  data-testid="aes-gcm-security-card"
+                  className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-teal-800 dark:text-teal-300">
+                        <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>تشفير البيانات المحلية (AES-256-GCM · Web Crypto API)</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
+                        تُشفَّر بيانات التقدّم والمحادثات في التخزين المحلي عبر{' '}
+                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                          {keyStatus.algorithm}
+                        </strong>{' '}
+                        بمفاتيح غير قابلة للاستخراج محفوظة في الذاكرة فقط (لا تُخزَّن المفاتيح أبداً في المتصفح وتُمحى فوراً عند تسجيل الخروج).
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={loggingOut}
+                      data-testid="secure-logout-wipe-keys-btn"
+                      onClick={() => void handleSecureLogoutAndWipeKeys()}
+                      className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2 text-xs font-extrabold text-stone-800 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-rose-500/50 dark:hover:bg-rose-950/30 dark:hover:text-rose-300"
+                    >
+                      {loggingOut ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>تسجيل الخروج ومسح مفاتيح التشفير</span>
+                    </button>
+                  </div>
+
+                  {keysWipedMsg && (
+                    <p
+                      role="status"
+                      data-testid="keys-wiped-confirmation"
+                      className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs font-bold text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200"
+                    >
+                      {keysWipedMsg}
+                    </p>
+                  )}
+                </section>
+              )}
             </>
           )}
 
@@ -1577,7 +2088,11 @@ export function SubscriptionSettingsModal({
                   <span className="block text-[11px] font-semibold text-stone-500 tabular-nums dark:text-slate-400">
                     {selectedOffer.seats > 1
                       ? `${formatDzd(selectedOffer.pricePerStudentDzd)} للتلميذ · 3 رخص حتى نهاية جوان`
-                      : `${formatDzd(selectedOffer.monthlyEquivDzd)} / شهر · ينتهي نهاية جوان (${seasonExpiryLabel})`}
+                      : /* VAGUE 3 (PAY-01): the misleading fixed "99 دج / شهر"
+                         * display is replaced by the honest seasonal package
+                         * label: one payment of 890 DA valid until 30 June of
+                         * the current BAC season. */
+                        seasonalPlanLabel}
                   </span>
                 </div>
               </div>
@@ -2350,15 +2865,22 @@ export function SubscriptionSettingsModal({
 
               <div className="flex flex-col-reverse items-stretch justify-between gap-2.5 sm:flex-row sm:items-center">
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="receipt-go-storage-btn"
-                    onClick={() => setScreen('storage')}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-700/25 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
-                  >
-                    <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>تحميل الحزمة أوفلاين (أقل من 1 م.ب)</span>
-                  </button>
+                  {/* VAGUE 3 (CONV-01): the offline-pack download shortcut is
+                   * hidden in the focused chapter-unlock context — the
+                   * technical "Stockage" panel is not reachable there, so
+                   * offering the shortcut would strand the student on a
+                   * screen with no way back. */}
+                  {!isChapterUnlockContext && (
+                    <button
+                      type="button"
+                      data-testid="receipt-go-storage-btn"
+                      onClick={() => setScreen('storage')}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-700/25 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-800 transition-colors hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                    >
+                      <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>تحميل الحزمة أوفلاين (أقل من 1 م.ب)</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="receipt-go-overview-btn"

@@ -84,6 +84,30 @@ const REVOKED_OR_EXPIRED_REASONS = new Set([
   'invalid_session_signature',
 ]);
 
+/**
+ * VAGUE 3 (OFF-01): a network outage MUST NOT escalate to a revocation.
+ *
+ * When the backend is unreachable or times out, the action fails closed (it is
+ * NOT allowed) but the in-memory entitlement token is KEPT and the violation is
+ * reported with `entitlementRevoked = false`, so the encrypted lesson vault is
+ * never destroyed because of a network glitch.
+ */
+const NETWORK_FAILURE_REASONS = new Set([
+  'network_error',
+  'network_unavailable',
+  'request_timeout',
+  'network_validation_failed',
+  'entitlement_verification_error',
+  'fetch_unavailable',
+]);
+
+export function isGuardianNetworkFailureReason(
+  reason: string | undefined | null,
+): boolean {
+  if (!reason) return false;
+  return NETWORK_FAILURE_REASONS.has(reason);
+}
+
 export function createSecurityGuardian(deps: GuardianServerVerifierDeps): SecurityGuardian {
   // Tracks whether a session was already established (or rejected as revoked/expired)
   // so a revoked/expired session is NEVER silently re-initialized to bypass enforcement.
@@ -114,8 +138,14 @@ export function createSecurityGuardian(deps: GuardianServerVerifierDeps): Securi
           targetChapterId: options.targetChapterId,
         });
         if (!verdict.valid) {
+          const reason = verdict.reason ?? 'entitlement_invalid';
+          // NETWORK FAILURE: fail closed but NEVER clear the token and NEVER
+          // report a revocation — the student keeps the vault and the rights.
+          if (isGuardianNetworkFailureReason(reason)) {
+            return fail(reason, false);
+          }
           deps.onClearEntitlementToken?.();
-          return fail(verdict.reason ?? 'entitlement_invalid', true);
+          return fail(reason, true);
         }
         return {
           allowed: true,
@@ -163,8 +193,14 @@ export function createSecurityGuardian(deps: GuardianServerVerifierDeps): Securi
           targetChapterId: options.targetChapterId,
         });
         if (!entCheck.valid) {
+          const reason = entCheck.reason ?? 'entitlement_revoked';
+          // Same rule as the paid-entitlement policy: a network outage fails
+          // closed WITHOUT clearing the token and WITHOUT a revocation.
+          if (isGuardianNetworkFailureReason(reason)) {
+            return fail(reason, false);
+          }
           deps.onClearEntitlementToken?.();
-          return fail(entCheck.reason ?? 'entitlement_revoked', true);
+          return fail(reason, true);
         }
         return {
           allowed: true,
@@ -222,6 +258,9 @@ export const defaultSecurityGuardian: SecurityGuardian = createSecurityGuardian(
       deviceId: getClientDeviceId(),
       targetDomainId: input?.targetDomainId ?? 'd2',
       targetChapterId: input?.targetChapterId,
+      // VAGUE 3 (OFF-01): a transient network error must NOT destroy the
+      // already validated in-memory grants.
+      preserveOfflineGrantsOnNetworkError: true,
     });
     return {
       valid: verdict.valid,
@@ -243,11 +282,15 @@ export function formatGuardianViolationAr(violation: GuardianViolation): {
         'تعذّر التحقق من صلاحية اشتراكك لدى الخادم (منتهي أو ملغى). تم إيقاف التعديل وإعادة قفل المجالات المحمية.',
     };
   }
-  if (violation.reason === 'network_error' || violation.reason.endsWith('_error')) {
+  if (
+    isGuardianNetworkFailureReason(violation.reason) ||
+    violation.reason === 'network_error' ||
+    violation.reason.endsWith('_error')
+  ) {
     return {
       label: 'الحارس الأمني · تعذّر التحقق',
       message:
-        'تعذّر الاتصال بخادم التحقق الأمني لتأكيد جلستك. لم يتم حفظ التعديل حمايةً لبياناتك.',
+        'تعذّر الاتصال بخادم التحقق الأمني لتأكيد جلستك. لم يتم حفظ التعديل حمايةً لبياناتك، وبقيت دروسك المنزّلة كما هي.',
     };
   }
   return {

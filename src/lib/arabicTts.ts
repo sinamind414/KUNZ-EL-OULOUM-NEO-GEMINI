@@ -1,11 +1,21 @@
 // src/lib/arabicTts.ts
 // Unified Offline-First Arabic Male Voice-Over TTS player for Kunz El Ouloum BAC SVT.
-// Playback priority (Voice #1: pirate_cool):
+//
+// Playback priority (Voice #1: pirate_cool) — VAGUE 3 (OFF-02) reordering:
 //   1. Instant in-memory RAM cache (0 ms replay)
-//   2. Pre-generated & embedded MP3 audio pack (/audio/capitaine/*.mp3 — 100% offline from 1st click)
-//   3. Persistent IndexedDB cache (any extra dynamic clip stays offline across reloads)
-//   4. Server-side Gemini 3.8 male Arabic voice (/api/tts -> audio/wav, auto-cached to IndexedDB)
+//   2. Persistent IndexedDB cache (previously generated clips stay offline
+//      across reloads) — checked BEFORE any network call
+//   3. Pre-generated & embedded MP3 audio pack (/audio/capitaine/*.mp3):
+//      the local CacheStorage is inspected FIRST (no network), then a
+//      short isolated fetch is attempted. Its timeout NEVER blocks the text,
+//      the answer validation, nor the live TTS tier.
+//   4. Server-side Gemini 3.8 male Arabic voice (/api/tts -> audio/wav,
+//      auto-cached to IndexedDB)
 //   5. Browser Web Speech API male Arabic voice fallback (if offline & uncached)
+//
+// HARD RULE (VAGUE 3 / OFF-02): an audio failure (missing clip, slow MP3,
+// dead network) MUST NEVER block the lesson text display nor the answer
+// validation. The audio pipeline always degrades silently to the next tier.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -110,6 +120,13 @@ let activeSourceNode: AudioBufferSourceNode | null = null;
 let activeHtmlAudio: HTMLAudioElement | null = null;
 let activeHtmlAudioUrl: string | null = null;
 let activeAbortController: AbortController | null = null;
+/**
+ * VAGUE 3 (OFF-02): the embedded-MP3 fetch runs on its OWN controller so its
+ * short timeout can never cancel the live `/api/tts` request. It is tracked
+ * separately only so `stopGlobalArabicVoiceOver()` can cancel it when the
+ * student navigates away.
+ */
+let activeAssetAbortController: AbortController | null = null;
 let activeStopListener: (() => void) | null = null;
 let playbackGeneration = 0;
 
@@ -244,6 +261,10 @@ export function stopGlobalArabicVoiceOver() {
   if (activeAbortController) {
     activeAbortController.abort();
     activeAbortController = null;
+  }
+  if (activeAssetAbortController) {
+    activeAssetAbortController.abort();
+    activeAssetAbortController = null;
   }
   if (activeSourceNode) {
     try {
@@ -509,51 +530,11 @@ export function useArabicVoiceOver() {
       activeAbortController = controller;
 
       try {
-        // Tier 2: Pre-generated embedded MP3 offline pack (100% offline from 1st click)
-        const embeddedMp3Url =
-          effectiveVoiceId === DEFAULT_CAPITAINE_VOICE_ID
-            ? OFFLINE_TTS_BY_HASH[textHash]
-            : undefined;
-
-        if (embeddedMp3Url) {
-          const mp3TimeoutId = window.setTimeout(() => {
-            controller.abort();
-          }, INTERACTIVE_AUDIO_ASSET_TIMEOUT_MS);
-          try {
-            const mp3Res = await fetch(embeddedMp3Url, {
-              signal: controller.signal,
-            });
-            window.clearTimeout(mp3TimeoutId);
-            const mp3ContentType = mp3Res.headers.get('content-type') || '';
-            if (mp3Res.ok && mp3ContentType.includes('audio')) {
-              const mp3Bytes = await mp3Res.arrayBuffer();
-              if (mp3Bytes.byteLength >= 512) {
-                if (activeAbortController === controller) {
-                  activeAbortController = null;
-                }
-                if (
-                  generation !== playbackGeneration ||
-                  activeKeyRef.current !== key ||
-                  !mountedRef.current
-                ) {
-                  return;
-                }
-                rememberInRam(cacheKey, mp3Bytes, 'audio/mpeg');
-                setStatus('playing');
-                await playAudioArrayBuffer(mp3Bytes, 'audio/mpeg', generation, finishPlayback);
-                return;
-              }
-            }
-          } catch (embeddedErr) {
-            window.clearTimeout(mp3TimeoutId);
-            if (embeddedErr instanceof DOMException && embeddedErr.name === 'AbortError') {
-              throw embeddedErr;
-            }
-            // Fall through to IndexedDB / live /api/tts if static asset missing
-          }
-        }
-
-        // Tier 3: Persistent IndexedDB offline cache (for previously played dynamic clips)
+        // ---------------------------------------------------------------
+        // TIER 2: Persistent IndexedDB offline cache.
+        // Checked BEFORE any network call so a previously generated clip is
+        // played instantly and offline (VAGUE 3 / OFF-02).
+        // ---------------------------------------------------------------
         const idbClip = await readOfflineTtsClip(cacheKey);
         if (idbClip) {
           if (activeAbortController === controller) {
@@ -572,9 +553,99 @@ export function useArabicVoiceOver() {
           return;
         }
 
-        // Tier 4: Live server-side Arabic TTS (/api/tts) with hard 15s timeout + save to IndexedDB
+        // ---------------------------------------------------------------
+        // TIER 3: Pre-generated embedded MP3 offline pack.
+        //
+        // VAGUE 3 (OFF-02) — two hard guarantees:
+        //  1. The local CacheStorage is inspected FIRST (`caches.match`), so
+        //     an APK/PWA-embedded asset is served WITHOUT any network call.
+        //  2. The MP3 fetch uses its OWN AbortController and its OWN short
+        //     timeout. A slow/unreachable MP3 can therefore NEVER abort the
+        //     live TTS request nor block the text display and the answer
+        //     validation: the chain simply moves on to the next tier.
+        // ---------------------------------------------------------------
+        const embeddedMp3Url =
+          effectiveVoiceId === DEFAULT_CAPITAINE_VOICE_ID
+            ? OFFLINE_TTS_BY_HASH[textHash]
+            : undefined;
+
+        if (embeddedMp3Url) {
+          const mp3Controller = new AbortController();
+          activeAssetAbortController = mp3Controller;
+          const mp3TimeoutId = window.setTimeout(() => {
+            mp3Controller.abort();
+          }, INTERACTIVE_AUDIO_ASSET_TIMEOUT_MS);
+
+          const playEmbeddedMp3 = async (bytes: ArrayBuffer) => {
+            if (bytes.byteLength < 512) return false;
+            if (
+              generation !== playbackGeneration ||
+              activeKeyRef.current !== key ||
+              !mountedRef.current
+            ) {
+              return true;
+            }
+            rememberInRam(cacheKey, bytes, 'audio/mpeg');
+            setStatus('playing');
+            await playAudioArrayBuffer(bytes, 'audio/mpeg', generation, finishPlayback);
+            return true;
+          };
+
+          try {
+            // 3a. Pure local lookup (no network) — the APK/PWA-embedded asset.
+            let localBytes: ArrayBuffer | null = null;
+            if (typeof caches !== 'undefined') {
+              try {
+                const cachedResponse = await caches.match(embeddedMp3Url);
+                if (cachedResponse && cachedResponse.ok) {
+                  localBytes = await cachedResponse.arrayBuffer();
+                }
+              } catch {
+                // CacheStorage unavailable — fall through to the network fetch.
+                localBytes = null;
+              }
+            }
+
+            if (!localBytes) {
+              // 3b. Network fetch of the embedded asset (short, isolated).
+              const mp3Res = await fetch(embeddedMp3Url, {
+                signal: mp3Controller.signal,
+              });
+              const mp3ContentType = mp3Res.headers.get('content-type') || '';
+              if (mp3Res.ok && mp3ContentType.includes('audio')) {
+                localBytes = await mp3Res.arrayBuffer();
+              }
+            }
+
+            if (localBytes && (await playEmbeddedMp3(localBytes))) {
+              return;
+            }
+          } catch {
+            // MP3 unavailable / timeout / abort: silently continue to the next
+            // tier. The audio failure NEVER blocks the text nor the answers.
+          } finally {
+            window.clearTimeout(mp3TimeoutId);
+            if (activeAssetAbortController === mp3Controller) {
+              activeAssetAbortController = null;
+            }
+            if (activeAbortController === controller) {
+              activeAbortController = null;
+            }
+          }
+        }
+
+        // ---------------------------------------------------------------
+        // TIER 4: Live server-side Arabic TTS (/api/tts) with hard timeout.
+        // A fresh controller is used so an earlier MP3 timeout can never
+        // cancel this request.
+        // ---------------------------------------------------------------
+        const liveController = new AbortController();
+        if (activeAbortController === controller) {
+          activeAbortController = null;
+        }
+        activeAbortController = liveController;
         const liveTimeoutId = window.setTimeout(() => {
-          controller.abort();
+          liveController.abort();
         }, LIVE_TTS_TIMEOUT_MS);
         let res: Response;
         try {
@@ -582,13 +653,13 @@ export function useArabicVoiceOver() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: trimmed, voiceId: effectiveVoiceId }),
-            signal: controller.signal,
+            signal: liveController.signal,
           });
         } finally {
           window.clearTimeout(liveTimeoutId);
         }
 
-        if (activeAbortController === controller) {
+        if (activeAbortController === liveController) {
           activeAbortController = null;
         }
 
