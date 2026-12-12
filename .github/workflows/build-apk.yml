@@ -1,0 +1,138 @@
+name: Build APK Beta (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'Backend HTTPS base URL (VITE_API_BASE_URL). Leave empty to use the VITE_API_BASE_URL secret, or no base URL.'
+        required: false
+        type: string
+        default: ''
+  push:
+    tags:
+      - 'beta-*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build signed release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform 37 (compileSdk du template Capacitor)
+        run: sdkmanager "platforms;android-37"
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build web bundle (production)
+        env:
+          VITE_API_BASE_URL: ${{ inputs.api_base_url || secrets.VITE_API_BASE_URL }}
+          VITE_APK_ED25519_PUBLIC_KEY_PEM: ${{ secrets.VITE_APK_ED25519_PUBLIC_KEY_PEM }}
+        run: npm run build
+
+      - name: Sync Capacitor (web assets -> android/)
+        run: npx cap sync android
+
+      - name: Compile release APK (unsigned, signing handled by apksigner below)
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - name: Sign APK with apksigner (GitHub secrets or temporary beta keystore)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name 'app-release-unsigned.apk' -print -quit)
+          if [ -z "$UNSIGNED_APK" ]; then
+            UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)
+          fi
+          if [ -z "$UNSIGNED_APK" ]; then
+            echo "::error::Aucun APK produit par assembleRelease"
+            exit 1
+          fi
+          echo "APK non signe: $UNSIGNED_APK"
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            KS_PASS="$ANDROID_KEYSTORE_PASSWORD"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            KEY_ALIAS="$ANDROID_KEY_ALIAS"
+            echo "Keystore: secret GitHub ANDROID_KEYSTORE_BASE64"
+          else
+            KEYSTORE_PATH="$RUNNER_TEMP/beta-temporary.keystore"
+            KS_PASS="kunzelouloum-beta"
+            KEY_PASS="kunzelouloum-beta"
+            KEY_ALIAS="beta"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 3650 \
+              -storepass "$KS_PASS" -keypass "$KEY_PASS" \
+              -dname "CN=Android Debug, O=Kunz El Ouloum, C=DZ"
+            echo "Keystore: temporaire beta genere (secrets de signature absents)"
+          fi
+          export KS_PASS KEY_PASS
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          echo "Build-tools: $BUILD_TOOLS"
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$UNSIGNED_APK" "$RUNNER_TEMP/app-release-aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KEY_PASS \
+            --alias "$KEY_ALIAS" \
+            --out "kunz-el-ouloum-beta-release.apk" \
+            "$RUNNER_TEMP/app-release-aligned.apk"
+          echo "APK signe: kunz-el-ouloum-beta-release.apk"
+
+      - name: Verify signature and publish exact size in the job summary
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          "$BUILD_TOOLS/apksigner" verify --verbose kunz-el-ouloum-beta-release.apk
+          SIZE_BYTES=$(stat -c %s kunz-el-ouloum-beta-release.apk)
+          SIZE_MB=$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.2f", b/1000000 }')
+          SIZE_MIB=$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.2f", b/1048576 }')
+          echo "kunz-el-ouloum-beta-release.apk : $SIZE_MB Mo ($SIZE_MIB Mio, $SIZE_BYTES octets)"
+          {
+            echo "## Kunz El Ouloum - APK Beta Release"
+            echo ""
+            echo "- Artifact : \`kunz-el-ouloum-beta-release.apk\`"
+            echo "- Poids exact : **$SIZE_MB Mo** ($SIZE_MIB Mio, $SIZE_BYTES octets)"
+            echo "- Signature : apksigner verify OK"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kunz-el-ouloum-beta-release.apk
+          path: kunz-el-ouloum-beta-release.apk
+          if-no-files-found: error
