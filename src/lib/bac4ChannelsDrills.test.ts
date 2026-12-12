@@ -25,7 +25,11 @@ test('computes exact Chargaff DNA base counts, hydrogen bonds (2A+3C), ARNm leng
   assert.equal(m1.arnmLength, 1000);
 
   // Challenge 2: 606 bases -> ARNm = 303 -> 101 codons -> 100 amino acids (minus 1 stop codon)
-  const m2 = computeDnaChargaffMetrics({ totalBases: 606, adeninePct: 25 });
+  // Contrat coding/STOP explicite obligatoire pour calculer le polypeptide.
+  const m2 = computeDnaChargaffMetrics(
+    { totalBases: 606, adeninePct: 25 },
+    { isCodingSequence: true, includesStopCodon: true },
+  );
   assert.equal(m2.valid, true);
   assert.equal(m2.arnmLength, 303);
   assert.equal(m2.totalCodons, 101);
@@ -36,6 +40,51 @@ test('computes exact Chargaff DNA base counts, hydrogen bonds (2A+3C), ARNm leng
   assert.equal(m3.hydrogenBonds, 2400);
   assert.equal(m3.countC, 400);
   assert.equal(m3.atCgRatio, 1.5);
+});
+
+test('DNA calculator: aminoAcidsCount is null unless the coding/STOP contract is explicit', () => {
+  // Aucun contrat => le calculateur n'invente rien sur le polypeptide.
+  const noContract = computeDnaChargaffMetrics({ totalBases: 606, adeninePct: 25 });
+  assert.equal(noContract.totalCodons, 101);
+  assert.equal(noContract.aminoAcidsCount, null);
+
+  // Contrat partiel (séquence codante sans décision sur la ramo d'arrêt) => toujours null.
+  const codingOnly = computeDnaChargaffMetrics(
+    { totalBases: 606, adeninePct: 25 },
+    { isCodingSequence: true },
+  );
+  assert.equal(codingOnly.aminoAcidsCount, null);
+
+  // Contrat avec isCodingSequence=false => null, même si includesStopCodon est défini.
+  const nonCoding = computeDnaChargaffMetrics(
+    { totalBases: 606, adeninePct: 25 },
+    { isCodingSequence: false, includesStopCodon: true },
+  );
+  assert.equal(nonCoding.aminoAcidsCount, null);
+});
+
+test('DNA calculator: includesStopCodon true subtracts one codon, false keeps all codons', () => {
+  const withStop = computeDnaChargaffMetrics(
+    { totalBases: 606, adeninePct: 25 },
+    { isCodingSequence: true, includesStopCodon: true },
+  );
+  assert.equal(withStop.totalCodons, 101);
+  assert.equal(withStop.aminoAcidsCount, 100);
+
+  const withoutStop = computeDnaChargaffMetrics(
+    { totalBases: 606, adeninePct: 25 },
+    { isCodingSequence: true, includesStopCodon: false },
+  );
+  assert.equal(withoutStop.totalCodons, 101);
+  assert.equal(withoutStop.aminoAcidsCount, 101);
+});
+
+test('DNA challenge dna_ch_2 carries the explicit coding/STOP contract', () => {
+  const ch2 = DNA_CALC_CHALLENGES.find((c) => c.id === 'dna_ch_2');
+  assert.ok(ch2, 'dna_ch_2 introuvable');
+  assert.deepEqual(ch2.calcOptions, { isCodingSequence: true, includesStopCodon: true });
+  const m = computeDnaChargaffMetrics(ch2.presetCalc, ch2.calcOptions);
+  assert.equal(m.aminoAcidsCount, 100);
 });
 
 test('rejects invalid DNA inputs cleanly', () => {

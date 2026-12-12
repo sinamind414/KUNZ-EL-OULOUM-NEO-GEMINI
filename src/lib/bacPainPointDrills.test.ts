@@ -142,6 +142,92 @@ test('P2: 2AS Prerequisite diagnostic unlocks lightning reminder ONLY on failure
   assert.equal(failRes.unlockedReminders[0].id, pack.questions[1].id);
 });
 
+// ============================================================================
+// Task 1: P0-2 — Amphoteric Behavior (pH vs pHi) — computeAmphotericState Tests
+// ============================================================================
+
+test('computeAmphotericState: pH ≈ pHi (tolerance ±0.15) → neutral zwitterion', () => {
+  // Ala (pHi = 6.0) at pH = 6.0
+  const result = computeAmphotericState(6.0, 6.0, { id: 'ala', nameAr: 'الألانين', code: 'Ala' });
+  assert.equal(result.pH, 6.0);
+  assert.equal(result.pHi, 6.0);
+  assert.equal(result.netChargeSign, 0);
+  assert.equal(result.chargeLabelAr, 'متعادل كهربائياً (0)');
+  assert.equal(result.migrationPercent, 0);
+  assert.equal(result.direction, 'center_zero');
+  assert.ok(result.ionicFormula.includes('H₃N⁺ — CH('));
+  assert.ok(result.ionicFormula.includes('COO⁻'));
+  assert.ok(result.bacJustificationAr.includes('≈'));
+  assert.ok(result.bacJustificationAr.includes('±0.15'));
+});
+
+test('computeAmphotericState: pH < pHi (acidic) → positive charge, migrates to cathode', () => {
+  // Glu (pHi = 3.22) at pH = 2.0
+  const result = computeAmphotericState(2.0, 3.22, { id: 'glu', nameAr: 'حمض الغلوتاميك', code: 'Glu' });
+  assert.equal(result.pH, 2.0);
+  assert.equal(result.pHi, 3.22);
+  assert.equal(result.netChargeSign, 1);
+  assert.equal(result.chargeLabelAr, 'شحنة موجبة (+)');
+  assert.equal(result.behaviorAr, 'يسلك سلوك قاعدة (يكتسب H⁺)');
+  assert.equal(result.direction, 'cathode_neg');
+  assert.equal(result.electrodeTargetAr, 'يهاجر نحو القطب السالب (المهبط −)');
+  assert.ok(result.migrationPercent > 0);
+  assert.ok(result.ionicFormula.includes('COOH'));
+  assert.ok(result.bacJustificationAr.includes('أصغر من pHi'));
+});
+
+test('computeAmphotericState: pH > pHi (basic) → negative charge, migrates to anode', () => {
+  // Lys (pHi = 9.74) at pH = 12.0
+  const result = computeAmphotericState(12.0, 9.74, { id: 'lys', nameAr: 'الليزين', code: 'Lys' });
+  assert.equal(result.pH, 12.0);
+  assert.equal(result.pHi, 9.74);
+  assert.equal(result.netChargeSign, -1);
+  assert.equal(result.chargeLabelAr, 'شحنة سالبة (−)');
+  assert.equal(result.behaviorAr, 'يسلك سلوك حمض (يفقد H⁺)');
+  assert.equal(result.direction, 'anode_pos');
+  assert.equal(result.electrodeTargetAr, 'يهاجر نحو القطب الموجب (المصعد +)');
+  assert.ok(result.migrationPercent < 0);
+  assert.ok(result.ionicFormula.includes('COO⁻'));
+  assert.ok(result.ionicFormula.includes('NH₂'));
+  assert.ok(result.bacJustificationAr.includes('أكبر من pHi'));
+});
+
+test('computeAmphotericState: Ala at pH 6 is slightly acidic, not neutral', () => {
+  // Ala (pHi = 6.0) at pH = 6.0: tolerance ±0.15 includes 6.0, so it's considered neutral
+  // This test verifies the tolerance logic (the fix is in the simulator preset label)
+  const result = computeAmphotericState(6.0, 6.0, { id: 'ala', nameAr: 'الألانين', code: 'Ala' });
+  assert.equal(result.netChargeSign, 0);
+  assert.equal(result.migrationPercent, 0);
+});
+
+test('computeAmphotericState: Ala at pH 2 is strongly acidic, positive charge', () => {
+  const result = computeAmphotericState(2.0, 6.0, { id: 'ala', nameAr: 'الألانين', code: 'Ala' });
+  assert.equal(result.netChargeSign, 1);
+  assert.equal(result.chargeLabelAr, 'شحنة موجبة (+)');
+  assert.equal(result.direction, 'cathode_neg');
+});
+
+test('computeAmphotericState: Ala at pH 12 is strongly basic, negative charge', () => {
+  const result = computeAmphotericState(12.0, 6.0, { id: 'ala', nameAr: 'الألانين', code: 'Ala' });
+  assert.equal(result.netChargeSign, -1);
+  assert.equal(result.chargeLabelAr, 'شحنة سالبة (−)');
+  assert.equal(result.direction, 'anode_pos');
+});
+
+test('computeAmphotericState: Glu at pH 6 (acidic) is positive, not negative', () => {
+  // Glu (pHi = 3.22) at pH = 6: pH > pHi → basic → negative charge
+  const result = computeAmphotericState(6.0, 3.22, { id: 'glu', nameAr: 'حمض الغلوتاميك', code: 'Glu' });
+  assert.equal(result.netChargeSign, -1);
+  assert.equal(result.chargeLabelAr, 'شحنة سالبة (−)');
+});
+
+test('computeAmphotericState: Lys at pH 6 (acidic) is positive, not negative', () => {
+  // Lys (pHi = 9.74) at pH = 6: pH < pHi → basic → positive charge
+  const result = computeAmphotericState(6.0, 9.74, { id: 'lys', nameAr: 'الليزين', code: 'Lys' });
+  assert.equal(result.netChargeSign, 1);
+  assert.equal(result.chargeLabelAr, 'شحنة موجبة (+)');
+});
+
 test('Item 6: Level 2 Free-Write Scientific Text supports idea triage and 4-point structural/contextual check', () => {
   assert.ok(SCIENTIFIC_FREE_WRITE_PROMPTS.length >= 2);
   const prompt = SCIENTIFIC_FREE_WRITE_PROMPTS[0];

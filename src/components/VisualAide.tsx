@@ -493,7 +493,7 @@ export function VisualAide({ chapterId }: VisualAideProps) {
                             : [...prev, activePlate.id],
                         )
                       }
-                      className="mx-auto block h-auto max-h-[250px] w-full max-w-full rounded-lg object-contain transition-transform duration-200 group-hover:scale-[1.01] sm:max-h-[280px] dark:brightness-95 dark:contrast-[1.03]"
+                      className="w-full h-auto object-contain rounded-xl bg-white transition-transform duration-200 group-hover:scale-[1.01]"
                     />
                   </button>
                 ) : (
@@ -939,7 +939,7 @@ export function VisualAide({ chapterId }: VisualAideProps) {
                   src={activePlate.url}
                   alt={lightboxTitle}
                   referrerPolicy="no-referrer"
-                  className="mx-auto max-h-[75vh] w-full rounded-lg object-contain dark:brightness-95 dark:contrast-[1.03]"
+                  className="w-full h-auto object-contain rounded-xl bg-white"
                 />
               </div>
             )}

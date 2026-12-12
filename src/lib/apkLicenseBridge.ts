@@ -5,7 +5,7 @@
 // - Enforces absolute https:// URLs in APK/production (never relative /api/... from APK)
 // - Enforces strict 9-second AbortController timeouts with clearTimeout in finally,
 //   never blocking offline access of an already valid license on network loss/timeout
-// - Enforces explicit expiration on beta access (2026-12-31T23:59:59Z) and native Android ID priority
+// - Enforces explicit expiration on beta access (2027-01-31T23:59:59Z) and native Android ID priority
 
 import {
   getClientDeviceId,
@@ -58,7 +58,7 @@ export {
  * Explicit hard ceiling for any beta license/token.
  * Beta access is NEVER permanent and MUST expire cleanly at open/runtime.
  */
-export const BETA_ACCESS_EXPIRES_AT_ISO = '2026-12-31T23:59:59Z';
+export const BETA_ACCESS_EXPIRES_AT_ISO = '2027-01-31T23:59:59Z';
 export const BETA_ACCESS_EXPIRES_AT_MS = Date.parse(BETA_ACCESS_EXPIRES_AT_ISO);
 
 // Strict 8–10 s network budgets for APK license requests (never clamped to 2.9s)
@@ -171,7 +171,7 @@ let ephemeralSqlCipherKeyHex: string | null = null;
 
 /**
  * Validates whether an APK license snapshot is still within its explicit validity window.
- * Beta snapshots are ALWAYS capped at `BETA_ACCESS_EXPIRES_AT_ISO` (2026-12-31T23:59:59Z)
+ * Beta snapshots are ALWAYS capped at `BETA_ACCESS_EXPIRES_AT_ISO` (2027-01-31T23:59:59Z)
  * and never grant permanent access.
  */
 export function isApkLicenseSnapshotValid(
@@ -406,7 +406,7 @@ export interface OfflineTokenVerificationResult {
  * WhatsApp signed token) using ONLY the asymmetric Ed25519 public key.
  * - Rejects malformed, forged, or wrong-device tokens.
  * - Rejects any token without a finite explicit expiration (`exp`).
- * - Strictly caps beta licenses at `BETA_ACCESS_EXPIRES_AT_ISO` (2026-12-31T23:59:59Z).
+ * - Strictly caps beta licenses at `BETA_ACCESS_EXPIRES_AT_ISO` (2027-01-31T23:59:59Z).
  */
 export async function verifyOfflineSignedLicenseToken(input: {
   certificate: string;

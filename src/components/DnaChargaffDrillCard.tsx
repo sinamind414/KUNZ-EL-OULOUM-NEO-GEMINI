@@ -14,6 +14,7 @@ import {
 import {
   DNA_CALC_CHALLENGES,
   computeDnaChargaffMetrics,
+  type DnaChargaffOptions,
 } from '../lib/bac4ChannelsDrills';
 
 export function DnaChargaffDrillCard() {
@@ -21,10 +22,17 @@ export function DnaChargaffDrillCard() {
   const [adeninePct, setAdeninePct] = useState<number>(20);
   const [challengeIdx, setChallengeIdx] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
+  /**
+   * Contrat coding/STOP : sans contrat explicite, le calculateur ne doit pas
+   * inventer un nombre d'acides aminés (le graphe ADN seul ne le permet pas).
+   */
+  const [contract, setContract] = useState<DnaChargaffOptions>(
+    DNA_CALC_CHALLENGES[0].calcOptions ?? {},
+  );
 
   const metrics = useMemo(
-    () => computeDnaChargaffMetrics({ totalBases, adeninePct }),
-    [totalBases, adeninePct],
+    () => computeDnaChargaffMetrics({ totalBases, adeninePct }, contract),
+    [totalBases, adeninePct, contract],
   );
 
   const challenge = DNA_CALC_CHALLENGES[challengeIdx];
@@ -212,15 +220,25 @@ export function DnaChargaffDrillCard() {
                     data-testid="dna-aa-out"
                     className="mt-0.5 block text-sm font-black tabular-nums text-emerald-700 dark:text-emerald-400"
                   >
-                    {metrics.aminoAcidsCount} AA
+                    {metrics.aminoAcidsCount === null ? '—' : `${metrics.aminoAcidsCount} AA`}
                   </span>
+                  {metrics.aminoAcidsCount === null && (
+                    <span className="mt-0.5 block text-[10px] font-semibold leading-snug text-amber-700 dark:text-amber-300">
+                      يتطلب عقداً صريحاً: تسلسل مشفّر + رامزة توقف
+                    </span>
+                  )}
                 </div>
               </div>
 
               <p className="text-[11px] font-semibold leading-relaxed text-stone-600 dark:text-slate-400">
                 القواعد الثابتة:{' '}
                 <span dir="ltr" className="font-mono font-extrabold text-stone-800 dark:text-slate-200">
-                  A=T · C=G · A+C=50% · H=2A+3C · AA=(ARNm/3)−1
+                  A=T · C=G · A+C=50% · H=2A+3C
+                </span>
+                <span className="mt-0.5 block">
+                  {metrics.aminoAcidsCount === null
+                    ? 'عدد الأحماض الأمينية لا يُحسب إلا عند تسلسل مشفّر يُذكر وجود رامزة توقف فيه (أو عدمه).'
+                    : `عدد الأحماض الأمينية = عدد الرامزات ${metrics.totalCodons} ${contract.includesStopCodon === true ? '− 1 (رامزة التوقف)' : '(بلا رامزة توقف)'} = ${metrics.aminoAcidsCount}`}
                 </span>
               </p>
             </div>
@@ -244,6 +262,7 @@ export function DnaChargaffDrillCard() {
                 onClick={() => {
                   setTotalBases(challenge.presetCalc.totalBases);
                   setAdeninePct(challenge.presetCalc.adeninePct);
+                  setContract(challenge.calcOptions ?? {});
                 }}
                 className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-extrabold text-teal-700 hover:underline dark:text-teal-400"
               >
@@ -309,7 +328,10 @@ export function DnaChargaffDrillCard() {
                   key={c.id}
                   type="button"
                   aria-label={`التحدي ${i + 1}`}
-                  onClick={() => setChallengeIdx(i)}
+                  onClick={() => {
+                    setChallengeIdx(i);
+                    setContract(DNA_CALC_CHALLENGES[i].calcOptions ?? {});
+                  }}
                   className={`h-7 w-7 cursor-pointer rounded-lg border text-xs font-extrabold tabular-nums transition-colors ${
                     i === challengeIdx
                       ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
@@ -326,9 +348,12 @@ export function DnaChargaffDrillCard() {
             <button
               type="button"
               data-testid="dna-next-challenge-btn"
-              onClick={() =>
-                setChallengeIdx((prev) => (prev + 1) % DNA_CALC_CHALLENGES.length)
-              }
+              onClick={() => {
+                setChallengeIdx((prev) => (prev + 1) % DNA_CALC_CHALLENGES.length);
+                setContract(
+                  DNA_CALC_CHALLENGES[(challengeIdx + 1) % DNA_CALC_CHALLENGES.length].calcOptions ?? {},
+                );
+              }}
               className="cursor-pointer text-xs font-extrabold text-teal-700 hover:underline dark:text-teal-400"
             >
               التحدّي الموالي ←

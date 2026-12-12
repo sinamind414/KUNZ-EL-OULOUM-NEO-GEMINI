@@ -117,7 +117,7 @@ export function PlateLightboxModal({
             src={plate.url}
             alt={plate.altAr}
             referrerPolicy="no-referrer"
-            className="mx-auto max-h-[72vh] w-full object-contain"
+            className="w-full h-auto object-contain rounded-xl bg-white"
           />
         </div>
 

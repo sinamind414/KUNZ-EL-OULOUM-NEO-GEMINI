@@ -830,6 +830,15 @@ export interface OfficialIndicatorItem {
   points_hint_ar: string;
 }
 
+/**
+ * Libellé HONNÊTE des grilles d'auto-évaluation.
+ * Ces grilles NE sont PAS une grille officielle ONEC publiée : ce sont des
+ * grilles d'entraînement construites à partir des critères de correction du
+ * Baccalauréat. On l'affiche partout au lieu de « grille officielle ».
+ */
+export const TRAINING_GRID_LABEL_AR =
+  'شبكة تدريبية مستوحاة من معايير البكالوريا (ONEC)';
+
 export const OFFICIAL_INDICATOR_RUBRICS: Record<ChecklistId, readonly OfficialIndicatorItem[]> = {
   chk_analyse: [
     { id: 'ind_an_1', label_ar: 'تعريف الوثيقة بدقة (المتغير التابع + وحدته بدلالة المتغير المستقل + الشروط التجريبية)', points_hint_ar: '0.25 ن' },
@@ -1110,27 +1119,27 @@ export function evaluateTwoLayerAnswer(
       : 10;
 
   const honest_disclaimer_ar = is_paper_schema_mode
-    ? 'تنبيه منهجي مهم: المخطط والرسم التخطيطي يُقيّمان على الورقة البيضاء؛ استعمل شبكة التحقق الورقي أدناه للتأكد من الأسهم الأفقية والمفتاح والعنوان المؤطّر وثنائية الحالة الطبيعية/غير الطبيعية.'
-    : 'فحص هيكلي أولي (مؤشرات أولية للروابط والمصطلحات) — لا يغني عن التحقق الذاتي من صحة الاستدلال العلمي عبر شبكة مؤشرات المصحّح الرسمية أسفله.';
+    ? `تنبيه منهجي مهم: المخطط والرسم التخطيطي يُقيّمان على الورقة البيضاء؛ استعمل شبكة التحقق الورقي أدناه للتأكد من الأسهم الأفقية والمفتاح (في الرسم الوظيفي فقط) والعنوان المؤطّر وثنائية الحالة الطبيعية/غير الطبيعية. هذه ${TRAINING_GRID_LABEL_AR} وليست شبكة رسمية منشورة.`
+    : `فحص هيكلي أولي (مؤشرات أولية للروابط والمصطلحات) — لا يغني عن التحقق الذاتي من صحة الاستدلال العلمي عبر ${TRAINING_GRID_LABEL_AR} أسفله، وهي شبكة تدريبية وليست شبكة رسمية منشورة.`;
 
   // Honest diagnostic summary (never promises an automatic 18+ solely from connectors)
   const failedSteps = step_results.filter((s) => !s.passed).map((s) => s.label_ar);
   let darija_summary = '';
   if (!raw) {
-    darija_summary = 'اكتب إجابتك أو جرّب نموذجاً جاهزاً للفحص الهيكلي الأولي ثم التحقق بشبكة المؤشرات الرسمية.';
+    darija_summary = `اكتب إجابتك أو جرّب نموذجاً جاهزاً للفحص الهيكلي الأولي ثم التحقق بـ${TRAINING_GRID_LABEL_AR}.`;
   } else if (traps_detected.includes('VAGUE_AFFECT_VERB')) {
     darija_summary =
       'احذر الفخ! كلمة «يؤثر» وحدها غير مقبولة في الاستنتاج أو الفرضية — حدّد اتجاه التأثير بدقة: يثبّط / يوقف / يكبح أم ينشّط / يزيد؟';
   } else if (corrector_flags.length > 0) {
     darija_summary = corrector_flags[0].darija_tip;
   } else if (methodology_score_10 >= 8 && science_score_10 >= 8) {
-    darija_summary = `مؤشرات هيكلية أولية ممتازة — المصطلحات ${science_score_10}/10 والهيكلة ${methodology_score_10}/10؛ تحقّق الآن من دقة الاستدلال العلمي في شبكة المؤشرات الرسمية أسفله قبل اعتماد علامتك.`;
+    darija_summary = `مؤشرات هيكلية أولية ممتازة — المصطلحات ${science_score_10}/10 والهيكلة ${methodology_score_10}/10؛ تحقّق الآن من دقة الاستدلال العلمي في شبكة المؤشرات التدريبية أسفله قبل اعتماد علامتك.`;
   } else if (science_score_10 >= 7 && methodology_score_10 < 7) {
     darija_summary = `المصطلحات العلمية ${science_score_10}/10 · الهيكلة المنهجية ${methodology_score_10}/10 — راك فاهم الدرس، برك ناقصك: ${failedSteps.slice(0, 2).join(' + ')}.`;
   } else if (methodology_score_10 >= 7 && science_score_10 < 7) {
     darija_summary = `الهيكلة الأولية جيدة (${methodology_score_10}/10) · لكن تنقصك المصطلحات العلمية المفتاحية: ${missing_entities.slice(0, 2).join('، ')}.`;
   } else {
-    darija_summary = `المصطلحات ${science_score_10}/10 · الهيكلة ${methodology_score_10}/10 — طبّق خطوات البطاقة وراجع شبكة المؤشرات الرسمية أسفله ثم أعد المحاولة.`;
+    darija_summary = `المصطلحات ${science_score_10}/10 · الهيكلة ${methodology_score_10}/10 — طبّق خطوات البطاقة وراجع شبكة المؤشرات التدريبية أسفله ثم أعد المحاولة.`;
   }
 
   return {

@@ -360,7 +360,7 @@ export function AmphotericPhiSimulator() {
               <div className="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
                 {[
                   { label: 'pH = 2 (حامضي)', val: 2.0 },
-                  { label: 'pH = 6 (متعادل)', val: 6.0 },
+                  { label: 'pH = 6 (حمضي قليلاً عند 25°م)', val: 6.0 },
                   { label: `pH = pHi (${selectedAa.pHi})`, val: Number(selectedAa.pHi.toFixed(1)) },
                   { label: 'pH = 12 (قاعدي)', val: 12.0 },
                 ].map((preset) => (
@@ -374,6 +374,9 @@ export function AmphotericPhiSimulator() {
                   </button>
                 ))}
               </div>
+              <p className="pt-1 text-[11px] font-semibold leading-relaxed text-stone-500 dark:text-slate-400">
+                تنبيه: pH = 6 ليس وسطاً متعادلاً عند 25°م (التعادل عند pH = 7)، بل هو حمضي قليلاً. وهو يساوي pHi الألانين فقط؛ لذلك يبقى الألانين في المنتصف، بينما Glu سالب الشحنة وLys موجب الشحنة في نفس الوسط.
+              </p>
             </div>
           </div>
         </div>

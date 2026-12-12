@@ -3,7 +3,7 @@
 // 1. Absolute HTTPS URL resolution (zero relative /api/... calls from APK)
 // 2. Strict 8–10 s AbortController timeouts with finally clearTimeout & non-blocking offline access
 // 3. Beta code security: asymmetric Ed25519 public-key verification (Option B),
-//    explicit 2026-12-31T23:59:59Z expiration at open, zero hardcoded secrets/backdoors,
+//    explicit 2027-01-31T23:59:59Z expiration at open, zero hardcoded secrets/backdoors,
 //    and native Android device ID priority
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
@@ -443,14 +443,14 @@ describe('2. Strict 8–10 s AbortController timeouts & non-blocking offline lic
   });
 });
 
-describe('3. Beta license security, explicit 2026-12-31 expiration, Ed25519 public-key verification & native Android ID', () => {
-  it('verifies a signed Ed25519 beta token before 2026-12-31T23:59:59Z and rejects it after expiration at open', async () => {
+describe('3. Beta license security, explicit 2027-01-31 expiration, Ed25519 public-key verification & native Android ID', () => {
+  it('verifies a signed Ed25519 beta token before 2027-01-31T23:59:59Z and rejects it after expiration at open', async () => {
     const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
     const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
     const androidId = 'android-beta-student-42';
     const devHash = await computeOfflineDeviceBindingHash(androidId);
 
-    // Even if a beta payload attempts to set exp in 2030, client strictly caps at 2026-12-31T23:59:59Z
+    // Even if a beta payload attempts to set exp in 2030, client strictly caps at 2027-01-31T23:59:59Z
     const betaCert = signEd25519Token(
       {
         v: 1,
@@ -466,7 +466,7 @@ describe('3. Beta license security, explicit 2026-12-31 expiration, Ed25519 publ
       privateKey,
     );
 
-    const beforeExpiryMs = Date.parse('2026-12-31T23:59:58Z');
+    const beforeExpiryMs = Date.parse('2027-01-31T23:59:58Z');
     const validCheck = await verifyOfflineSignedLicenseToken({
       certificate: betaCert,
       publicKeyPem,
@@ -476,7 +476,7 @@ describe('3. Beta license security, explicit 2026-12-31 expiration, Ed25519 publ
     assert.equal(validCheck.valid, true);
     assert.equal(validCheck.isBeta, true);
     assert.equal(Date.parse(validCheck.expiresAtIso!), BETA_ACCESS_EXPIRES_AT_MS);
-    assert.equal(BETA_ACCESS_EXPIRES_AT_ISO, '2026-12-31T23:59:59Z');
+    assert.equal(BETA_ACCESS_EXPIRES_AT_ISO, '2027-01-31T23:59:59Z');
 
     // Activate Option B beta token before deadline
     const act = await activateOfflineSignedLicenseToken(betaCert, {
@@ -490,8 +490,8 @@ describe('3. Beta license security, explicit 2026-12-31 expiration, Ed25519 publ
     assert.equal(act.isBeta, true);
     assert.equal(isApkLicenseSnapshotValid(act.apkSnapshot, beforeExpiryMs), true);
 
-    // At 2027-01-01T00:00:00Z (1 second past beta expiration): MUST expire cleanly at open
-    const afterExpiryMs = Date.parse('2027-01-01T00:00:00Z');
+    // At 2027-02-01T00:00:00Z (1 second past beta expiration): MUST expire cleanly at open
+    const afterExpiryMs = Date.parse('2027-02-01T00:00:00Z');
     assert.equal(isApkLicenseSnapshotValid(act.apkSnapshot, afterExpiryMs), false);
     assert.equal(getActiveApkLicenseSnapshot(afterExpiryMs), null);
 

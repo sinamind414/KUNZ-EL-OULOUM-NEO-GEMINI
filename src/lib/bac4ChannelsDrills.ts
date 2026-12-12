@@ -18,6 +18,20 @@ export interface DnaChargaffInput {
   adeninePct: number;
 }
 
+/**
+ * Contrat explicite du calculateur ADN.
+ * `aminoAcidsCount` n'est calculé QUE si la séquence est déclarée codante
+ * (`isCodingSequence === true`) ET si la présence/absence de ramo de'arrêt est
+ * explicitement tranchée (`includesStopCodon` défini à true ou false).
+ * Sans ce contrat, le calculateur ne doit rien inventer sur le polypeptide.
+ */
+export interface DnaChargaffOptions {
+  /** La séquence transcrite est-elle une séquence codante (protein-coding) ? */
+  isCodingSequence?: boolean;
+  /** La séquence codante contient-elle une (ou plusieurs) ramo(s) d'arrêt ? */
+  includesStopCodon?: boolean;
+}
+
 export interface DnaChargaffMetrics {
   valid: boolean;
   totalBases: number;
@@ -40,12 +54,13 @@ export interface DnaChargaffMetrics {
   arnmLength: number;
   /** Total codons on the ARNm (floor(arnmLength / 3)) */
   totalCodons: number;
-  /** Encoded amino acids in polypeptide (totalCodons - 1 for the stop codon, min 0) */
-  aminoAcidsCount: number;
+  /** Encoded amino acids in polypeptide (totalCodons - 1 for the stop codon, min 0, null if not strictly requested) */
+  aminoAcidsCount: number | null;
 }
 
 export function computeDnaChargaffMetrics(
   input: DnaChargaffInput,
+  options?: DnaChargaffOptions,
 ): DnaChargaffMetrics {
   const rawBases = Number.isFinite(input.totalBases) ? Math.round(input.totalBases) : 0;
   const rawPct = Number.isFinite(input.adeninePct) ? input.adeninePct : 0;
@@ -94,7 +109,12 @@ export function computeDnaChargaffMetrics(
 
   const arnmLength = basePairs;
   const totalCodons = Math.floor(arnmLength / 3);
-  const aminoAcidsCount = Math.max(0, totalCodons - 1);
+  // Contrat strict : on ne calcule le polypeptide que si le contrat coding/STOP est explicite.
+  const contractIsExplicit =
+    options?.isCodingSequence === true && options?.includesStopCodon !== undefined;
+  const aminoAcidsCount = contractIsExplicit
+    ? Math.max(0, options.includesStopCodon === true ? totalCodons - 1 : totalCodons)
+    : null;
 
   return {
     valid: true,
@@ -125,6 +145,8 @@ export interface DnaCalcChallenge {
   correctIndex: number;
   formulaStepsAr: string;
   presetCalc: DnaChargaffInput;
+  /** Contrat coding/STOP transmis au calculateur (obligatoire pour tout calcul de polypeptide). */
+  calcOptions?: DnaChargaffOptions;
 }
 
 export const DNA_CALC_CHALLENGES: readonly DnaCalcChallenge[] = [
@@ -157,6 +179,7 @@ export const DNA_CALC_CHALLENGES: readonly DnaCalcChallenge[] = [
     formulaStepsAr:
       'الـ ARNm يُستنسخ من سلسلة واحدة فقط (السلسلة المستنسخة) ← طول ARNm = 606 ÷ 2 = 303 نيوكليوتيدة. عدد الرامزات = 303 ÷ 3 = 101 رامزة. نطرح رامزة التوقف غير المشفّرة ← 101 − 1 = 100 حمض أميني!',
     presetCalc: { totalBases: 606, adeninePct: 25 },
+    calcOptions: { isCodingSequence: true, includesStopCodon: true },
   },
   {
     id: 'dna_ch_3',

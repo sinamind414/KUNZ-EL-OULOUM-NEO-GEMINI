@@ -350,6 +350,49 @@ export const AMPHOTERIC_AMINO_ACIDS: AmphotericAminoAcid[] = [
 
 export type ElectrophoresisDirection = 'cathode_neg' | 'center_zero' | 'anode_pos';
 
+/**
+ * Étals d'ionisation réels du radical R selon l'état de charge (programme 3AS).
+ * Les acides aminés acides (Glu/Asp) portent un -COOH supplémentaire, les basiques (Lys/Arg)
+ * une fonction aminée supplémentaire : écrire « R » masquait cette différence au BAC.
+ */
+const SIDE_CHAIN_PROTONATED: Record<AmphotericAminoAcid['id'], string> = {
+  glu: '—CH₂—CH₂—COOH',
+  asp: '—CH₂—COOH',
+  ala: '—CH₃',
+  lys: '—(CH₂)₄—NH₃⁺',
+  arg: '—(CH₂)₃—NH—C(NH₂)₂⁺',
+};
+
+const SIDE_CHAIN_DEPROTONATED: Record<AmphotericAminoAcid['id'], string> = {
+  glu: '—CH₂—CH₂—COO⁻',
+  asp: '—CH₂—COO⁻',
+  ala: '—CH₃',
+  lys: '—(CH₂)₄—NH₂',
+  arg: '—(CH₂)₃—NH—C(NH₂)₂',
+};
+
+function buildIonicFormula(
+  aminoAcidId: AmphotericAminoAcid['id'] | undefined,
+  state: 'neutral' | 'positive' | 'negative',
+): string {
+  if (!aminoAcidId) {
+    if (state === 'positive') return 'H₃N⁺ — CH(R) — COOH';
+    if (state === 'negative') return 'H₂N — CH(R) — COO⁻';
+    return 'H₃N⁺ — CH(R) — COO⁻';
+  }
+  if (state === 'positive') {
+    return `H₃N⁺ — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COOH`;
+  }
+  if (state === 'negative') {
+    return `H₂N — CH(${SIDE_CHAIN_DEPROTONATED[aminoAcidId]}) — COO⁻`;
+  }
+  // pH ≈ pHi (zwitterion) : la fonction amine reste protonée pour les acides/neutres,
+  // déprotonée pour les basiques dont le pHi est élevé.
+  return aminoAcidId === 'lys' || aminoAcidId === 'arg'
+    ? `H₂N — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COO⁻`
+    : `H₃N⁺ — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COO⁻`;
+}
+
 export interface AmphotericComputation {
   pH: number;
   pHi: number;
@@ -375,12 +418,14 @@ export interface AmphotericComputation {
 export function computeAmphotericState(
   pH: number,
   pHi: number,
-  aminoAcid?: Pick<AmphotericAminoAcid, 'nameAr' | 'code'>,
+  aminoAcid?: Pick<AmphotericAminoAcid, 'nameAr' | 'code'> & Partial<Pick<AmphotericAminoAcid, 'id'>>,
 ): AmphotericComputation {
   const clampedPh = Math.max(1, Math.min(13, Math.round(pH * 10) / 10));
   const diff = clampedPh - pHi;
   const labelName = aminoAcid ? `${aminoAcid.nameAr} (${aminoAcid.code})` : 'الحمض الأميني';
+  const aaId = aminoAcid?.id;
 
+  // Tolérance ±0.15 : au BAC on lit pHi à 0.1 près, donc pH ≈ pHi ⇒ charge nette nulle.
   if (Math.abs(diff) <= 0.15) {
     return {
       pH: clampedPh,
@@ -391,8 +436,8 @@ export function computeAmphotericState(
       direction: 'center_zero',
       electrodeTargetAr: 'يبقى في خط المنتصف (لا يهاجر)',
       migrationPercent: 0,
-      ionicFormula: 'H₃N⁺ — CH(R) — COO⁻',
-      bacJustificationAr: `بما أن pH الوسط (${clampedPh}) يساوي pHi لـ ${labelName} (${pHi})، فإن شحنته الإجمالية معدومة (أيون ثنائي القطب)، لذا لا يهاجر ويبقى في منتصف شريط الهجرة الكهربائية.`,
+      ionicFormula: buildIonicFormula(aaId, 'neutral'),
+      bacJustificationAr: `بما أن pH الوسط (${clampedPh}) ≈ pHi لـ ${labelName} (${pHi}) ضمن مجال التسامح ±0.15، فإن شحنته الإجمالية معدومة (أيون ثنائي القطب)، لذا لا يهاجر ويبقى في منتصف شريط الهجرة الكهربائية.`,
     };
   }
 
@@ -408,7 +453,7 @@ export function computeAmphotericState(
       direction: 'cathode_neg',
       electrodeTargetAr: 'يهاجر نحو القطب السالب (المهبط −)',
       migrationPercent: magnitude,
-      ionicFormula: 'H₃N⁺ — CH(R) — COOH',
+      ionicFormula: buildIonicFormula(aaId, 'positive'),
       bacJustificationAr: `بما أن pH الوسط (${clampedPh}) أصغر من pHi لـ ${labelName} (${pHi})، يسلك الحمض الأميني سلوك قاعدة فيكتسب بروتوناً (H⁺) فتصبح شحنته الإجمالية موجبة (+)، ومنه يهاجر نحو القطب السالب (المهبط −).`,
     };
   }
@@ -424,7 +469,7 @@ export function computeAmphotericState(
     direction: 'anode_pos',
     electrodeTargetAr: 'يهاجر نحو القطب الموجب (المصعد +)',
     migrationPercent: -magnitude,
-    ionicFormula: 'H₂N — CH(R) — COO⁻',
+    ionicFormula: buildIonicFormula(aaId, 'negative'),
     bacJustificationAr: `بما أن pH الوسط (${clampedPh}) أكبر من pHi لـ ${labelName} (${pHi})، يسلك الحمض الأميني سلوك حمض فيفقد بروتوناً (H⁺) فتصبح شحنته الإجمالية سالبة (−)، ومنه يهاجر نحو القطب الموجب (المصعد +).`,
   };
 }

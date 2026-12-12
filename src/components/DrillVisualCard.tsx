@@ -183,7 +183,7 @@ export function DrillVisualCard({ drillId }: DrillVisualCardProps) {
                   prev.includes(activePlate.id) ? prev : [...prev, activePlate.id],
                 )
               }
-              className="mx-auto h-[180px] w-full object-contain p-1.5 transition-transform duration-200 group-hover:scale-[1.01] sm:h-[210px]"
+              className="w-full h-auto object-contain rounded-xl bg-white transition-transform duration-200 group-hover:scale-[1.01]"
             />
             <span className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-stone-900/75 px-2 py-0.5 text-[10px] font-bold text-white">
               {activePlate.pageRef} · اضغط للتكبير
@@ -283,7 +283,7 @@ export function DrillVisualCard({ drillId }: DrillVisualCardProps) {
                   src={activePlate.url}
                   alt={activePlate.altAr}
                   referrerPolicy="no-referrer"
-                  className="mx-auto max-h-[72vh] w-full object-contain"
+                  className="w-full h-auto object-contain rounded-xl bg-white"
                 />
               </div>
             ) : null}

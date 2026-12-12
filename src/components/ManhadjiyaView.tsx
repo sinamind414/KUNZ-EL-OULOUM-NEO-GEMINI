@@ -765,7 +765,7 @@ export function ManhadjiyaView({
       lastVerdict,
       lastScoreLabelAr:
         activeTool === 'evaluate'
-          ? `${redPen.estimatedOnFive}/5 ONEC · منهجية ${evaluation.methodology_score_10}/10`
+          ? `${redPen.estimatedOnFive}/5 (تقدير تدريبي مستوحى من ONEC) · منهجية ${evaluation.methodology_score_10}/10`
           : undefined,
       missingKeywords: activeTool === 'evaluate' ? redPen.missingKeywords : [],
       foundKeywords: activeTool === 'evaluate' ? redPen.foundKeywords : [],
@@ -1124,7 +1124,7 @@ export function ManhadjiyaView({
                 className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3 py-1.5 text-xs font-extrabold text-emerald-900 transition-colors hover:bg-emerald-100/80 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200 dark:hover:bg-emerald-950/60"
               >
                 <BookMarked className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
-                <span>30 بطاقة قبل/بعد ONEC</span>
+                <span>30 بطاقة قبل/بعد (ONEC)</span>
               </button>
 
               {onOpenJourJSimulator && (
@@ -1165,7 +1165,7 @@ export function ManhadjiyaView({
           className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900"
         >
           <p className="mb-3 text-xs font-medium text-stone-500 dark:text-slate-400">
-            الصق أي تعليمة من موضوع الباك أو اختر مثالاً لتحصل فوراً على خطوات التنقيط الرسمية.
+            الصق أي تعليمة من موضوع الباك أو اختر مثالاً لتحصل فوراً على خطوات التنقيط المستوحاة من معايير البكالوريا (ONEC).
           </p>
 
           <div className="mb-3 space-y-2.5">
@@ -1622,7 +1622,7 @@ export function ManhadjiyaView({
                   }`}
                 >
                   <CheckSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>30 بطاقة قبل/بعد ONEC</span>
+                  <span>30 بطاقة قبل/بعد (ONEC)</span>
                 </button>
                 <button
                   type="button"
@@ -2006,7 +2006,7 @@ export function ManhadjiyaView({
                         <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                       )}
                       {redPen.unlocked
-                        ? 'تم فتح التصحيح النموذجي والقلم الأحمر ONEC!'
+                        ? 'تم فتح التصحيح النموذجي والقلم الأحمر (ONEC)!'
                         : `قفل ضد الوهم الذاتي: اكتب ${redPen.remainingWords} كلمة إضافية لفتح النموذج`}
                     </span>
                     <span className="tabular-nums">
@@ -2039,8 +2039,8 @@ export function ManhadjiyaView({
                       {!redPen.unlocked && <Lock className="h-3 w-3" aria-hidden="true" />}
                       <span>
                         {showModelAnswer
-                          ? 'إخفاء النموذج الرسمي (ONEC)'
-                          : 'قارن مع النموذج الرسمي (ONEC)'}
+                          ? 'إخفاء النموذج التدريبي (ONEC)'
+                          : 'قارن مع النموذج التدريبي (ONEC)'}
                       </span>
                     </button>
                     <button
@@ -2197,7 +2197,7 @@ export function ManhadjiyaView({
                       data-testid="grader-textarea"
                       aria-label="إجابتك للتقييم المنهجي"
                       spellCheck={false}
-                      placeholder="اكتب محاولتك أولاً (15 كلمة على الأقل) دون النظر للحل — ثم شاهد القلم الأحمر ONEC يقيّمك على 5 و7..."
+                      placeholder="اكتب محاولتك أولاً (15 كلمة على الأقل) دون النظر للحل — ثم شاهد القلم الأحمر (ONEC) يقيّمك على 5 و7..."
                       rows={4}
                       value={answerDraft}
                       onChange={(e) => {
@@ -2278,7 +2278,7 @@ export function ManhadjiyaView({
                       className="rounded-xl border border-emerald-300 bg-emerald-50/90 p-3 text-xs leading-relaxed dark:border-emerald-500/40 dark:bg-emerald-950/35"
                     >
                       <p className="mb-1 font-black text-emerald-900 dark:text-emerald-200">
-                        ✓ الإجابة النموذجية الرسمية (ONEC) — قارنها مع محاولتك:
+                        ✓ الإجابة النموذجية (ONEC) — قارنها مع محاولتك:
                       </p>
                       <p className="font-medium text-emerald-950 dark:text-emerald-100">
                         {currentPreset.sample_strong_ar}
@@ -2360,7 +2360,7 @@ export function ManhadjiyaView({
                     className="rounded-xl border border-stone-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900"
                   >
                     <p className="mb-1.5 text-[11px] font-black text-stone-600 dark:text-slate-300">
-                      🖍️ القلم الأحمر ONEC (الموجودة بالأخضر · الناقصة بالأحمر):
+                      🖍️ القلم الأحمر (ONEC) (الموجودة بالأخضر · الناقصة بالأحمر):
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {redPen.foundKeywords.map((kw) => (
@@ -2424,7 +2424,7 @@ export function ManhadjiyaView({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-extrabold text-teal-900 dark:text-teal-200">
-                          شبكة مؤشرات المصحّح الرسمية (التحقق الذاتي)
+                          شبكة تدريبية مستوحاة من معايير البكالوريا (ONEC) — التحقق الذاتي
                         </span>
                         <span className="text-[11px] font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
                           {
