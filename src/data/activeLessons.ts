@@ -239,9 +239,9 @@ export const LESSON_PROGRESSION: Record<string, LessonProgression> = {
     completionMessageAr: 'أكملت بناء فكرة انتقال المعلومة الوراثية. الآن انتقل إلى آلية الاستنساخ.',
   },
   'phase11_chapitres_21_22': {
-    nextLessonId: 'synapse',
-    recommendedReflexId: 'interpret',
-    completionMessageAr: 'أكملت التفاعلات الضوئية. الآن انتقل إلى الاتصال العصبي.',
+    nextLessonId: 'd2-u6-l3-calvin',
+    recommendedReflexId: 'explain',
+    completionMessageAr: 'أكملت التفاعلات الضوئية. الآن انتقل إلى دورة كالفن لبناء السكر.',
   },
   'synapse': {
     nextLessonId: undefined,
@@ -306,9 +306,9 @@ export const LESSON_PROGRESSION: Record<string, LessonProgression> = {
     completionMessageAr: 'أكملت الاستنساخ. الخطوة الطبيعية الآن هي فهم الترجمة.',
   },
   'd1-u1-l3-traduction': {
-    nextLessonId: 'd1-u3-l1-enzyme',
+    nextLessonId: 'amino_acid_behavior',
     recommendedReflexId: 'interpret',
-    completionMessageAr: 'أكملت الترجمة. الآن حان دور فهم المنحنى الإنزيمي.',
+    completionMessageAr: 'أكملت الترجمة. الآن حان دور فهم سلوك الأحماض الأمينية وتحديد بنية البروتين.',
   },
   'enzyme_inhibitors': {
     nextLessonId: undefined,
@@ -583,7 +583,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
 
   phase11_chapitres_21_22: {
     id: 'phase11_chapitres_21_22',
-    title: 'الفصل 31 : تذكير بالمكتسبات — الفصل 32 : مقر عملية التركيب الضوئي',
+    title: 'الدرس 3 : تفاعلات المرحلة الكيموضوئية',
     blocks: [
       {
         type: 'HOTSPOT_AND_METHODOLOGY',

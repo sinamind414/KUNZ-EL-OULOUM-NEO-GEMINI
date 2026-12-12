@@ -22,14 +22,14 @@
 <g transform="translate(15, 50)">
   <rect x="0" y="0" width="370" height="200" rx="12" fill="#E8F5E9" stroke="#2ECC71" stroke-width="2"/>
   <text x="185" y="22" text-anchor="middle" class="la" fill="#2ECC71">التنفس الهوائي (Aérobie)</text>
-  <text x="185" y="42" text-anchor="middle" class="ls">مع O₂ — أكسدة كاملة — 36-38 ATP</text>
+  <text x="185" y="42" text-anchor="middle" class="ls">مع O₂ — أكسدة كاملة — 38 ATP</text>
   <path d="M 60,60 L 310,60" fill="none" stroke="#2ECC71" stroke-width="2"/>
   <text x="185" y="80" text-anchor="middle" class="la" font-size="11">Glucose (6C)</text>
   <path d="M 90,90 L 90,110" fill="none" stroke="#2ECC71" stroke-width="1.5"/>
   <path d="M 280,90 L 280,110" fill="none" stroke="#2ECC71" stroke-width="1.5"/>
   <text x="185" y="115" text-anchor="middle" class="la" font-size="11">2 Pyruvate (3C)</text>
   <path d="M 185,125 L 185,145" fill="none" stroke="#2ECC71" stroke-width="1.5"/>
-  <text x="185" y="155" text-anchor="middle" class="la" font-size="11">→ Krebs → ETC → 36-38 ATP</text>
+  <text x="185" y="155" text-anchor="middle" class="la" font-size="11">→ Krebs → ETC → 38 ATP</text>
   <text x="185" y="175" text-anchor="middle" class="ls" fill="#2ECC71">CO₂ + H₂O + Énergie</text>
 </g>
 
@@ -58,7 +58,7 @@
   <rect x="160" y="25" width="200" height="22" fill="#2ECC71" opacity="0.2"/><text x="260" y="41" text-anchor="middle" class="la" font-size="9" fill="#2ECC71">التنفس الهوائي</text>
   <rect x="360" y="25" width="200" height="22" fill="#E65100" opacity="0.2"/><text x="460" y="41" text-anchor="middle" class="la" font-size="9" fill="#E65100">التخمر</text>
   <rect x="0" y="47" width="160" height="22" fill="#F5F5F5"/><text x="80" y="62" class="ls">O₂</text><text x="260" y="62" class="ls">يحتاجه</text><text x="460" y="62" class="ls">لا يحتاجه</text>
-  <rect x="0" y="69" width="160" height="22" fill="#F5F5F5"/><text x="80" y="84" class="ls">ATP الناتج</text><text x="260" y="84" class="ls">36-38</text><text x="460" y="84" class="ls">2 فقط</text>
+  <rect x="0" y="69" width="160" height="22" fill="#F5F5F5"/><text x="80" y="84" class="ls">ATP الناتج</text><text x="260" y="84" class="ls">38</text><text x="460" y="84" class="ls">2 فقط</text>
   <rect x="0" y="91" width="160" height="22" fill="#F5F5F5"/><text x="80" y="106" class="ls">النواتج</text><text x="260" y="106" class="ls">CO₂ + H₂O</text><text x="460" y="106" class="ls">Lactate / Éthanol</text>
   <rect x="0" y="113" width="160" height="22" fill="#F5F5F5"/><text x="80" y="128" class="ls">الأكسدة</text><text x="260" y="128" class="ls">كاملة</text><text x="460" y="128" class="ls">جزئية</text>
 </g>

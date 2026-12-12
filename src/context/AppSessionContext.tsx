@@ -38,6 +38,7 @@ import {
   getClientDeviceId,
   getInMemoryEntitlementToken,
 } from '../lib/entitlementClient';
+import { resolveLicenseApiUrl } from '../lib/apkNetworkUtils';
 import {
   DEFAULT_RANGE_CHUNK_BYTES,
   METHODOLOGY_UNIT_DESCRIPTORS,
@@ -698,22 +699,45 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
+   * VAGUE 3b (APK WEBVIEW) — résout une URL `/api/packs/*` vers l'hôte ABSOLU
+   * configuré (`VITE_API_BASE_URL` / pont Android) via `resolveLicenseApiUrl()`.
+   *
+   * Retourne `null` — donc AUCUNE requête réseau n'est émise — quand :
+   *  · l'appareil est hors ligne (`navigator.onLine === false`) ;
+   *  · l'URL ne peut pas être résolue (ex. APK sans adresse de serveur).
+   *
+   * @returns l'URL absolue à interroger, ou `null` pour court-circuiter.
+   */
+  const resolvePackApiUrl = useCallback((path: string): string | null => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return null;
+    }
+    const resolved = resolveLicenseApiUrl(path);
+    return resolved.ok ? resolved.url : null;
+  }, []);
+
+  /**
    * Fetches the modular methodology manifest (< 1 MB units) and reconciles with IndexedDB.
    *
    * VAGUE 3 (OFF-03): in airplane mode the network call is SKIPPED entirely
    * (no timeout to wait for) and the local IndexedDB reconciliation runs
    * immediately, so the boot never blocks the UI.
+   *
+   * VAGUE 3b (APK WEBVIEW): l'URL `/api/packs/*` passe par
+   * `resolveLicenseApiUrl()` — plus aucun appel `/api/` relatif brut.
    */
   const refreshManifestAndVault = useCallback(async () => {
     setLoadingManifest(true);
     try {
       const isOffline =
         typeof navigator !== 'undefined' && navigator.onLine === false;
+      const manifestUrl = isOffline
+        ? null
+        : resolvePackApiUrl('/api/packs/methodology/manifest');
       const [manifestRes, envelopes, partials] = await Promise.all([
-        isOffline
-          ? Promise.resolve(null)
-          : fetchWithInteractiveTimeout(
-              '/api/packs/methodology/manifest',
+        manifestUrl
+          ? fetchWithInteractiveTimeout(
+              manifestUrl,
               {
                 headers: {
                   'X-Requested-With': 'KunzApp',
@@ -721,7 +745,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
                 },
               },
               { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-            ).catch(() => null),
+            ).catch(() => null)
+          : Promise.resolve(null),
         listEncryptedLessonEnvelopes(),
         listPartialRangeBuffers(),
       ]);
@@ -814,7 +839,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoadingManifest(false);
     }
-  }, []);
+  }, [resolvePackApiUrl]);
 
   /**
    * Fetches the modular Premium Lesson Packs manifest (u4..u11) + Layer 1 core pack metadata
@@ -822,18 +847,26 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
    *
    * VAGUE 3 (OFF-03): same offline fast-path — no network call at all in
    * airplane mode, so the boot never waits on an unreachable server.
+   *
+   * VAGUE 3b (APK WEBVIEW): les 2 URL `/api/packs/*` passent par
+   * `resolveLicenseApiUrl()` — plus aucun appel `/api/` relatif brut.
    */
   const refreshPremiumLessonsManifestAndVault = useCallback(async () => {
     setLoadingPremiumManifest(true);
     try {
       const isOffline =
         typeof navigator !== 'undefined' && navigator.onLine === false;
+      const lessonsManifestUrl = isOffline
+        ? null
+        : resolvePackApiUrl('/api/packs/lessons/manifest');
+      const coreManifestUrl = isOffline
+        ? null
+        : resolvePackApiUrl('/api/packs/manifest');
       const [lessonsManifestRes, coreManifestRes, envelopes, partials] =
         await Promise.all([
-          isOffline
-            ? Promise.resolve(null)
-            : fetchWithInteractiveTimeout(
-                '/api/packs/lessons/manifest',
+          lessonsManifestUrl
+            ? fetchWithInteractiveTimeout(
+                lessonsManifestUrl,
                 {
                   headers: {
                     'X-Requested-With': 'KunzApp',
@@ -841,11 +874,11 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
                   },
                 },
                 { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-              ).catch(() => null),
-          isOffline
-            ? Promise.resolve(null)
-            : fetchWithInteractiveTimeout(
-                '/api/packs/manifest',
+              ).catch(() => null)
+            : Promise.resolve(null),
+          coreManifestUrl
+            ? fetchWithInteractiveTimeout(
+                coreManifestUrl,
                 {
                   headers: {
                     'X-Requested-With': 'KunzApp',
@@ -853,7 +886,8 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
                   },
                 },
                 { timeoutMs: INTERACTIVE_NETWORK_TIMEOUT_MS },
-              ).catch(() => null),
+              ).catch(() => null)
+            : Promise.resolve(null),
           listEncryptedLessonEnvelopes(),
           listPartialRangeBuffers(),
         ]);
@@ -1031,7 +1065,7 @@ export function AppSessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoadingPremiumManifest(false);
     }
-  }, []);
+  }, [resolvePackApiUrl]);
 
   useEffect(() => {
     void refreshManifestAndVault();

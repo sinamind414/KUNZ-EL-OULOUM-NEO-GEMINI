@@ -73,7 +73,7 @@
     {
       "id": "erreur_36_atp",
       "pattern": "36 ATP",
-      "label_ar": "خطأ grave : 36 ATP au lieu de 38 ATP",
+      "label_ar": "خطأ جسيم: 36 ATP بدل 38 ATP",
       "msg_ar": "⚠️ خطأ جسيم: 36 ATP غير صحيح - يجب 38 ATP (2 غليكوليز + 2 كريبس + 34 سلسلة)",
       "severity": "grave"
     },

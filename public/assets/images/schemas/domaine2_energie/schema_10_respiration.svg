@@ -65,7 +65,7 @@
 <!-- Equation -->
 <g transform="translate(400, 590)">
  <rect x="-320" y="-25" width="640" height="50" rx="10" fill="#FCE4EC" stroke="#C62828" stroke-width="1.5"/>
- <text x="0" y="0" text-anchor="middle" style="font-size:15px;font-weight:bold;fill:#1A2A3A;font-family:'Noto Kufi Arabic'">C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + 36-38 ATP</text>
+ <text x="0" y="0" text-anchor="middle" style="font-size:15px;font-weight:bold;fill:#1A2A3A;font-family:'Noto Kufi Arabic'">C₆H₁₂O₆ + 6 O₂ → 6 CO₂ + 6 H₂O + 38 ATP</text>
  <text x="0" y="18" text-anchor="middle" class="ls">ATP هي الجزيئات الطاقوية القابلة للاستعمال — والمردود ≈ 40%</text>
 </g>
 

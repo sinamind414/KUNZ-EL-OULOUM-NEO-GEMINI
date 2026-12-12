@@ -430,9 +430,9 @@ export const SCHEMA_DRILLS: SchemaDrill[] = [
       { id: 'glycolyse', labelAr: 'التحلّل السكري في الهيولى (غلوكوز → حمض بيروفيك)', points: 2 },
       { id: 'krebs', labelAr: 'حلقة كريبس في المطرس', points: 2 },
       { id: 'chaine', labelAr: 'السلسلة التنفسية على الغشاء الداخلي (الأعراف)', points: 2 },
-      { id: 'transporteurs', labelAr: 'المرجعات NADH و FADH₂ بين المراحل', points: 2 },
+      { id: 'transporteurs', labelAr: 'المرجعات NADH,H⁺ و FADH₂ بين المراحل', points: 2 },
       { id: 'o2', labelAr: 'الأكسجين مستقبلاً نهائياً للإلكترونات', points: 2 },
-      { id: 'bilan', labelAr: 'الحصيلة الإجمالية (حوالي 36 ATP)', points: 1 },
+      { id: 'bilan', labelAr: 'الحصيلة الإجمالية (38 ATP)', points: 1 },
     ],
     trapsAr: [
       'وضع التحلّل السكري داخل الميتوكوندري.',
@@ -445,7 +445,7 @@ export const SCHEMA_DRILLS: SchemaDrill[] = [
   {
     id: 'drill_coupe_feuille',
     unitId: 8,
-    titleAr: 'مقطع عرضي في ورقة نبات',
+    titleAr: 'مقطع عرضي في ورقة نبات (مكتسبات قبلية 2AS)',
     consigneAr: 'أنجز رسماً تخطيطياً لمقطع عرضي في ورقة نبات مع تسمية الأنسجة.',
     whyAr: 'يربط البنية التشريحية بالوظيفة الضوئية، ويُطلب في تمارين المبادلات الغازية.',
     minutes: 8,

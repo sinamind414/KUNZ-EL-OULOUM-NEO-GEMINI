@@ -39,12 +39,12 @@ export async function definirTutorKnowledge(d: TutorKnowledgeChunk[]): Promise<v
   donnees = d;
 }
 
-/** Fetch du JSON émis par le build avec timeout 2.4 s. Échec = avertissement + dégradation. */
+/** Fetch du JSON émis par le build avec timeout 10 s. Échec = avertissement + dégradation. */
 export function chargerTutorKnowledge(fetchImpl: typeof fetch = fetch): Promise<void> {
   if (donnees) return Promise.resolve();
   volEnCours ??= (async () => {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2400);
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const r = await fetchImpl(CHEMIN_JSON_OPUS, { signal: controller.signal });
       if (!r.ok) throw new Error(`HTTP ${r.status} pour ${CHEMIN_JSON_OPUS}`);

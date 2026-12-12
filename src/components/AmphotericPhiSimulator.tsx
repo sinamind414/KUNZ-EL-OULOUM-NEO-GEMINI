@@ -12,6 +12,18 @@ import {
   type ElectrophoresisDirection,
 } from '../lib/bacPainPointDrills';
 
+/**
+ * VAGUE 2b — affiche la valeur EXACTE du pH.
+ * Les pHi réels (Glu 3.22 · Ala 6.00 · Lys 9.74 · Arg 10.76) ne doivent jamais
+ * être arrondis à une décimale : le bouton « pH = pHi » injecte la valeur exacte
+ * (`selectedAa.pHi`) et l'affichage doit refléter exactement cet état.
+ */
+function formatPhValue(value: number): string {
+  if (!Number.isFinite(value)) return '—';
+  const oneDecimal = Math.round(value * 100) / 10;
+  return Math.abs(value - oneDecimal) < 1e-9 ? value.toFixed(1) : value.toFixed(2);
+}
+
 export function AmphotericPhiSimulator() {
   const [mode, setMode] = useState<'explore' | 'drill60'>('explore');
 
@@ -341,7 +353,7 @@ export function AmphotericPhiSimulator() {
                   dir="ltr"
                   className="font-mono text-sm text-teal-700 tabular-nums dark:text-teal-300"
                 >
-                  pH = {bufferPh.toFixed(1)}
+                  pH = {formatPhValue(bufferPh)}
                 </span>
               </div>
 
@@ -351,7 +363,7 @@ export function AmphotericPhiSimulator() {
                 type="range"
                 min={1}
                 max={13}
-                step={0.2}
+                step={0.01}
                 value={bufferPh}
                 onChange={(e) => setBufferPh(parseFloat(e.target.value))}
                 className="w-full accent-teal-700 dark:accent-teal-400"
@@ -361,7 +373,7 @@ export function AmphotericPhiSimulator() {
                 {[
                   { label: 'pH = 2 (حامضي)', val: 2.0 },
                   { label: 'pH = 6 (حمضي قليلاً عند 25°م)', val: 6.0 },
-                  { label: `pH = pHi (${selectedAa.pHi})`, val: Number(selectedAa.pHi.toFixed(1)) },
+                  { label: `pH = pHi (${selectedAa.pHi})`, val: selectedAa.pHi },
                   { label: 'pH = 12 (قاعدي)', val: 12.0 },
                 ].map((preset) => (
                   <button

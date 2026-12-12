@@ -27,6 +27,7 @@ import {
   type PredictionExerciseRank,
 } from '../data/bacPredictions2013_2026';
 import BoutonMorchid from './BoutonMorchid';
+import { resolveLicenseApiUrl } from '../lib/apkNetworkUtils';
 
 interface LiveSearchSource {
   title: string;
@@ -160,10 +161,30 @@ export function BacPredictionsPanel() {
 
     const domainMeta = DOMAIN_OPTIONS.find((d) => d.id === domain);
     const exerciseMeta = EXERCISE_OPTIONS.find((e) => e.id === exerciseRank);
+
+    // VAGUE 3b (APK WEBVIEW) — la recherche en ligne exige le réseau.
+    // Hors ligne : court-circuit IMMÉDIAT (aucun timeout de 25 s à attendre)
+    // avec un message arabe clair ; l'archive locale 2013–2026 reste utilisable.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsSearchingLive(false);
+      setLiveError(
+        'تعذّر إجراء البحث في التوقّعات عبر الإنترنت: لا يوجد اتصال بالإنترنت. استعمل البحث المحلي في الأرشيف 2013–2026.',
+      );
+      return;
+    }
+    const searchUrlRes = resolveLicenseApiUrl('/api/bac-predictions/search');
+    if (!searchUrlRes.ok) {
+      setIsSearchingLive(false);
+      setLiveError(
+        `تعذّر إجراء البحث في التوقّعات عبر الإنترنت: ${searchUrlRes.error}`,
+      );
+      return;
+    }
+
     const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
 
     try {
-      const response = await fetch('/api/bac-predictions/search', {
+      const response = await fetch(searchUrlRes.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

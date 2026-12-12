@@ -33,6 +33,20 @@ import {
   INTERACTIVE_AUDIO_ASSET_TIMEOUT_MS,
   INTERACTIVE_TTS_TIMEOUT_MS,
 } from './clickLatencyBudget';
+import { resolveLicenseApiUrl } from './apkNetworkUtils';
+
+/**
+ * VAGUE 3b (APK WEBVIEW) — sentinel levé quand la synthèse vocale serveur ne
+ * peut pas être sollicitée parce que l'appareil est hors ligne (ou parce que
+ * l'URL `/api/tts` n'est pas résoluble). Il permet au `catch` de proposer un
+ * message propre au lieu du message générique «Network Error».
+ */
+class TtsOfflineError extends Error {
+  constructor() {
+    super('TTS_OFFLINE');
+    this.name = 'TtsOfflineError';
+  }
+}
 
 export type ArabicTtsStatus = 'idle' | 'loading' | 'playing';
 
@@ -638,18 +652,34 @@ export function useArabicVoiceOver() {
         // TIER 4: Live server-side Arabic TTS (/api/tts) with hard timeout.
         // A fresh controller is used so an earlier MP3 timeout can never
         // cancel this request.
+        //
+        // VAGUE 3b (APK WEBVIEW): l'URL `/api/tts` passe par
+        // `resolveLicenseApiUrl()` (plus aucun appel `/api/` relatif brut).
+        // Hors ligne — ou URL non résoluble — le réseau est court-circuité
+        // IMMÉDIATEMENT : aucun timeout n'est attendu, et la Tier 5
+        // (synthèse vocale locale du navigateur) prend le relais.
         // ---------------------------------------------------------------
+        const isOffline =
+          typeof navigator !== 'undefined' && navigator.onLine === false;
+        const ttsUrlRes = isOffline ? null : resolveLicenseApiUrl('/api/tts');
         const liveController = new AbortController();
         if (activeAbortController === controller) {
           activeAbortController = null;
         }
         activeAbortController = liveController;
+        let res: Response;
+        if (!ttsUrlRes || !ttsUrlRes.ok) {
+          liveController.abort();
+          if (activeAbortController === liveController) {
+            activeAbortController = null;
+          }
+          throw new TtsOfflineError();
+        }
         const liveTimeoutId = window.setTimeout(() => {
           liveController.abort();
         }, LIVE_TTS_TIMEOUT_MS);
-        let res: Response;
         try {
-          res = await fetch('/api/tts', {
+          res = await fetch(ttsUrlRes.url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: trimmed, voiceId: effectiveVoiceId }),
@@ -717,7 +747,11 @@ export function useArabicVoiceOver() {
         if (!startedFallback) {
           finishPlayback();
           if (mountedRef.current) {
-            setError('تعذّر تشغيل الصوت حالياً، حاول مرة أخرى.');
+            setError(
+              err instanceof TtsOfflineError
+                ? 'الصوت غير متوفر دون إنترنت لهذا المقطع.'
+                : 'تعذّر تشغيل الصوت حالياً، حاول مرة أخرى.',
+            );
             setErrorId(itemId ?? null);
           }
         }

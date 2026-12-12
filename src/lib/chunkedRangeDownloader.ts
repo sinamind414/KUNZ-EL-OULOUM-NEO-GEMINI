@@ -16,6 +16,7 @@ import {
   INTERACTIVE_RETRY_DELAY_MS,
   fetchWithInteractiveTimeout,
 } from './clickLatencyBudget.ts';
+import { resolveLicenseApiUrl } from './apkNetworkUtils.ts';
 
 export interface ChunkedPartialSnapshot {
   bytes: Uint8Array<ArrayBuffer>;
@@ -99,6 +100,44 @@ function waitDelay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * VAGUE 3b (APK WEBVIEW) — `true` quand l'appareil est hors ligne.
+ * Un téléchargement lancé hors ligne doit échouer TOUT DE SUITE, sans
+ * attendre le timeout réseau du chunk.
+ */
+function isOfflineRuntime(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/**
+ * VAGUE 3b (APK WEBVIEW) — résout l'URL d'un pack vers une URL réellement
+ * interrogeable dans l'APK WebView, via `resolveLicenseApiUrl()`.
+ *
+ *  · URL déjà ABSOLUE (`https://…`) → inchangée (déjà interrogeable) ;
+ *  · chemin RELATIF (`/api/packs/premium-core`, `/api/packs/methodology/*`,
+ *    `/api/packs/lessons/*`) → résolu vers l'hôte configuré
+ *    (`VITE_API_BASE_URL` / pont Android). Hors APK et sans base configurée,
+ *    `resolveLicenseApiUrl()` renvoie le chemin relatif : le comportement web
+ *    (même origine) est donc INCHANGÉ ;
+ *  · APK sans adresse de serveur → échec explicite (pas de fetch cassé).
+ */
+function resolvePackDownloadUrl(
+  url: string,
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = (url ?? '').trim();
+  if (!trimmed) {
+    return { ok: false, error: 'INVALID_API_URL' };
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return { ok: true, url: trimmed };
+  }
+  const resolved = resolveLicenseApiUrl(trimmed);
+  if (!resolved.ok) {
+    return { ok: false, error: resolved.error };
+  }
+  return { ok: true, url: resolved.url };
+}
+
 export async function executeChunkedRangeFetch(
   options: ChunkedRangeFetchOptions,
 ): Promise<ChunkedRangeFetchResult> {
@@ -121,6 +160,27 @@ export async function executeChunkedRangeFetch(
   let etag: string | null = options.initialEtag ?? null;
   let chunksCompleted = 0;
   let totalRetries = 0;
+
+  // VAGUE 3b (APK WEBVIEW) — l'URL du pack est résolue vers une URL ABSOLUE
+  // interrogeable dans l'APK WebView (`resolveLicenseApiUrl()`).
+  // Hors ligne OU URL non résoluble → échec IMMÉDIAT : aucune requête n'est
+  // émise et AUCUN timeout réseau n'est attendu.
+  const resolvedTargetUrl = resolvePackDownloadUrl(options.url);
+  if (!resolvedTargetUrl.ok || isOfflineRuntime()) {
+    return {
+      ok: false,
+      reason: 'network_error',
+      partial: {
+        bytes: accumulated,
+        totalBytes: totalBytes ?? accumulated.byteLength,
+        expectedSha256Hex: expectedSha256,
+        etag,
+      },
+      chunksCompleted,
+      resumedFromBytes,
+    };
+  }
+  const targetUrl = resolvedTargetUrl.url;
 
   while (true) {
     if (options.signal?.aborted) {
@@ -156,10 +216,37 @@ export async function executeChunkedRangeFetch(
     let res: Response | null = null;
     let attempt = 0;
 
+    // VAGUE 3b (APK WEBVIEW) — si la connexion tombe EN COURS de
+    // téléchargement, on échoue tout de suite (pas d'attente du timeout
+    // réseau du chunk). Le partial est persisté : la reprise se fera au
+    // redémarrage, hors ligne ou non.
+    if (isOfflineRuntime()) {
+      if (accumulated.byteLength > 0) {
+        await options.onChunkPersisted?.({
+          bytes: accumulated,
+          totalBytes: totalBytes ?? accumulated.byteLength,
+          expectedSha256Hex: expectedSha256,
+          etag,
+        });
+      }
+      return {
+        ok: false,
+        reason: 'network_error',
+        partial: {
+          bytes: accumulated,
+          totalBytes: totalBytes ?? accumulated.byteLength,
+          expectedSha256Hex: expectedSha256,
+          etag,
+        },
+        chunksCompleted,
+        resumedFromBytes,
+      };
+    }
+
     while (attempt <= maxChunkRetries) {
       try {
         res = await fetchWithInteractiveTimeout(
-          options.url,
+          targetUrl,
           {
             method: 'GET',
             headers: reqHeaders,
