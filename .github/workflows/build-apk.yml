@@ -42,15 +42,29 @@ jobs:
           COMPILE_SDK: "37"
         run: |
           set -euo pipefail
-          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_HOME="$SDK_ROOT"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          echo "SDK_ROOT=$SDK_ROOT"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           "$SDKMANAGER" --version
-          set +o pipefail; yes | "$SDKMANAGER" --licenses >/dev/null || true; set -o pipefail
-          "$SDKMANAGER" "platforms;android-${COMPILE_SDK}"
-          ZIPALIGN_FOUND=$(find "$ANDROID_HOME/build-tools" -name zipalign -print -quit)
-          APKSIGNER_FOUND=$(find "$ANDROID_HOME/build-tools" -name apksigner -print -quit)
+          set +o pipefail; yes 2>/dev/null | "$SDKMANAGER" --licenses >/dev/null || true; yes 2>/dev/null | "$SDKMANAGER" --channel=3 --licenses >/dev/null || true; set -o pipefail
+          PKG=$("$SDKMANAGER" --list 2>/dev/null | grep -E "^[[:space:]]*platforms;android-${COMPILE_SDK}(\.[0-9]+)?[[:space:]]*\|" | head -n 1 | awk '{print $1}' || true)
+          if [ -z "$PKG" ]; then
+            PKG=$("$SDKMANAGER" --channel=3 --list 2>/dev/null | grep -E "^[[:space:]]*platforms;android-${COMPILE_SDK}(\.[0-9]+)?[[:space:]]*\|" | head -n 1 | awk '{print $1}' || true)
+          fi
+          if [ -n "$PKG" ]; then
+            echo "Installation du package plateforme resolu dynamiquement: $PKG"
+            set +o pipefail
+            yes 2>/dev/null | "$SDKMANAGER" --channel=3 "$PKG"
+            set -o pipefail
+          else
+            echo "::warning::Aucun package platforms;android-${COMPILE_SDK} liste (canaux stable et 3). Packages plateformes android-3[5-9]* disponibles sur ce runner:"
+            "$SDKMANAGER" --channel=3 --list 2>/dev/null | grep -E "^[[:space:]]*platforms;android-3[5-9][^[:space:]]*" | awk '{print $1}' || true
+            echo "Gradle tentera son propre auto-telechargement du SDK si le package est absent."
+          fi
+          ZIPALIGN_FOUND=$(find "$SDK_ROOT/build-tools" -name zipalign -print -quit 2>/dev/null || true)
+          APKSIGNER_FOUND=$(find "$SDK_ROOT/build-tools" -name apksigner -print -quit 2>/dev/null || true)
           if [ -z "$ZIPALIGN_FOUND" ] || [ -z "$APKSIGNER_FOUND" ]; then
             LATEST_BUILD_TOOLS=$("$SDKMANAGER" --list | awk '$1 ~ /^build-tools;/ {print $1}' | sort -V | tail -n 1)
             echo "Installation de la derniere build-tools disponible: $LATEST_BUILD_TOOLS"
@@ -58,7 +72,7 @@ jobs:
           else
             echo "build-tools deja presents: $(dirname "$ZIPALIGN_FOUND")"
           fi
-          find "$ANDROID_HOME/build-tools" \( -name zipalign -o -name apksigner \) | sort
+          find "$SDK_ROOT/build-tools" \( -name zipalign -o -name apksigner \) | sort
 
       - name: Install JS dependencies
         run: npm ci
