@@ -163,7 +163,7 @@ export function BacPredictionsPanel() {
     const exerciseMeta = EXERCISE_OPTIONS.find((e) => e.id === exerciseRank);
 
     // VAGUE 3b (APK WEBVIEW) — la recherche en ligne exige le réseau.
-    // Hors ligne : court-circuit IMMÉDIAT (aucun timeout de 25 s à attendre)
+    // Hors ligne : court-circuit IMMÉDIAT (aucun timeout de 8 s à attendre)
     // avec un message arabe clair ; l'archive locale 2013–2026 reste utilisable.
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsSearchingLive(false);
@@ -181,7 +181,7 @@ export function BacPredictionsPanel() {
       return;
     }
 
-    const timeoutId = window.setTimeout(() => controller.abort(), 25_000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 8_000);
 
     try {
       const response = await fetch(searchUrlRes.url, {

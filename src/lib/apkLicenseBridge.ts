@@ -61,6 +61,16 @@ export {
 export const BETA_ACCESS_EXPIRES_AT_ISO = '2027-01-31T23:59:59Z';
 export const BETA_ACCESS_EXPIRES_AT_MS = Date.parse(BETA_ACCESS_EXPIRES_AT_ISO);
 
+/** Libellé arabe de l'expiration bêta (« 31 جانفي 2027 »), dérivé de la constante
+ *  ci-dessus — jamais codé en dur ailleurs (mois au format maghrébin). */
+const BETA_MONTHS_AR_DZ = [
+  'جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان',
+  'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+] as const;
+const BETA_EXPIRY_DATE = new Date(BETA_ACCESS_EXPIRES_AT_MS);
+const BETA_ACCESS_EXPIRES_LABEL_AR =
+  `${BETA_EXPIRY_DATE.getUTCDate()} ${BETA_MONTHS_AR_DZ[BETA_EXPIRY_DATE.getUTCMonth()]} ${BETA_EXPIRY_DATE.getUTCFullYear()}`;
+
 // Strict 8–10 s network budgets for APK license requests (never clamped to 2.9s)
 export const APK_ACTIVATION_TIMEOUT_MS = APK_NETWORK_TIMEOUT_MS; // 9000 ms
 export const APK_NONCE_TIMEOUT_MS = APK_NETWORK_TIMEOUT_MS; // 9000 ms
@@ -560,7 +570,7 @@ export async function verifyOfflineSignedLicenseToken(input: {
     };
   }
 
-  // Explicit expiration check (and strict December 31, 2026 cap on beta access)
+  // Explicit expiration check (beta access strictly capped at BETA_ACCESS_EXPIRES_AT_ISO)
   const nowMs = input.nowMs ?? Date.now();
   const payloadExpMs = payload.exp * 1000;
   const beta = isBetaLicensePayload(payload);
@@ -574,7 +584,7 @@ export async function verifyOfflineSignedLicenseToken(input: {
       isBeta: beta,
       expiresAtIso: effectiveExpiresAtIso,
       error: beta
-        ? 'انتهت صلاحية النسخة التجريبية (Beta) بتاريخ 31 ديسمبر 2026 — يرجى الترقية إلى اشتراك رسمي.'
+        ? `انتهت صلاحية النسخة التجريبية (Beta) بتاريخ ${BETA_ACCESS_EXPIRES_LABEL_AR} — يرجى الترقية إلى اشتراك رسمي.`
         : 'انتهت صلاحية رخصة هذا الجهاز — يرجى تجديد الاشتراك.',
     };
   }

@@ -741,7 +741,7 @@ export function TakadoumiView({
                             {hubRadarAnalytics.weightedMasteryPct}%
                           </span>
                         ) : (
-                          <span className="text-stone-500 dark:text-slate-400">لم تُقيس بعد</span>
+                          <span className="text-stone-500 dark:text-slate-400">لم تُقَس بعد</span>
                         )}
                         <span aria-hidden="true" className="text-stone-300 dark:text-slate-700">·</span>
                         <span className="text-stone-500 dark:text-slate-400">
