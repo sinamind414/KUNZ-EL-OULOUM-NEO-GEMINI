@@ -1,6 +1,7 @@
 // src/components/BacRankHeroCard.tsx
-// Displays the student's 4-tier BAC Rank progression (مبتدئ -> صائد التعليمات -> خبير الوثائق -> مشروع 20/20),
+// Displays the student's 5-tier BAC Rank progression (مبتدئ -> مقبول -> جيّد -> جيّد جداً -> ممتاز),
 // live XP bar, Estimated BAC Grade (/20), sound effect toggle, and "شارك إنجازك" Share Story trigger.
+// VAGUE 4 (v4-2 · UX-02) : les rangs sont DÉRIVÉS de STUDENT_LEVEL_TIERS (source unique des seuils XP).
 
 import { Award, Share2, Sparkles, Volume2, VolumeX, Zap } from 'lucide-react';
 import { BAC_RANKS, type RankProgressSnapshot } from '../lib/gamificationEngine';
@@ -53,7 +54,7 @@ export function BacRankHeroCard({
               <span
                 className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${rankSnapshot.currentRank.badgeClasses}`}
               >
-                المستوى {rankSnapshot.currentRank.level} / 4
+                المستوى {rankSnapshot.currentRank.level} / {BAC_RANKS.length}
               </span>
             </div>
             <p className="text-xs font-medium text-stone-500 dark:text-slate-400">
@@ -120,7 +121,7 @@ export function BacRankHeroCard({
           ) : (
             <span className="inline-flex items-center gap-1 text-violet-700 dark:text-violet-300">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>بلغت القمة: مشروع 20/20!</span>
+              <span>بلغت القمة: ممتاز!</span>
             </span>
           )}
         </div>
@@ -133,8 +134,8 @@ export function BacRankHeroCard({
         </div>
       </div>
 
-      {/* 4-Step BAC Rank Ladder */}
-      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* 5-Step BAC Rank Ladder (VAGUE 4 — seuils dérivés de STUDENT_LEVEL_TIERS) */}
+      <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-5">
         {BAC_RANKS.map((r) => {
           const reached = rankSnapshot.totalXp >= r.minXp;
           const isCurrent = r.id === rankSnapshot.currentRank.id;
@@ -152,7 +153,7 @@ export function BacRankHeroCard({
               <span className="block text-xs font-extrabold text-stone-950 dark:text-white">
                 {r.level}. {r.titleAr}
               </span>
-              <span className="block text-[10px] font-bold text-stone-500 tabular-nums dark:text-slate-400">
+              <span className="block text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400">
                 {r.minXp === 0 ? '0 XP' : `${r.minXp}+ XP`}
               </span>
             </div>

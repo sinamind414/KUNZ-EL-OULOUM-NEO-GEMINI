@@ -5,7 +5,7 @@
 //   3. المسار والانضباط (100-Day Plan, Streak, Weekly Activity & Captain Diagnostic)
 //   4. المكافآت والولاية (BAC Rank, Mystery Chest & Wilaya Arena)
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -38,11 +38,13 @@ import {
 import type { CurriculumProgress, UnitId } from '../lib/curriculumEngine';
 import {
   CHECKLISTS,
+  CHECKLIST_MAP,
   ROADMAP_DAYS,
   TOTAL_BAC_DAYS,
   computeRadarAverageScore,
   getFadingModeForDay,
   getWeeklyCheckpointProgress,
+  hasRecordedSession,
   todayIsoLocal,
   type ChecklistId,
   type RoadmapDay,
@@ -58,6 +60,7 @@ import {
 } from '../lib/todayChecklist';
 import {
   BAC_MASTERY_TARGET,
+  computeSkillProgressRows,
   formatShortArabicDate,
   getFocusColorHex,
   getFocusLabelAr,
@@ -71,16 +74,60 @@ import type { SubscriptionState } from '../lib/subscriptionEngine';
 import { computeDomainProgressReport } from '../lib/takadoumiDomainProgress';
 import { TakadoumiDomainProgressPanel } from './TakadoumiDomainProgressPanel';
 import { CaptainSpeech } from './CaptainCoach';
-import { InteractiveMethodoRadarChart } from './InteractiveMethodoRadarChart';
-import { InstructionDecompositionChartCard } from './InstructionDecompositionChartCard';
-import { WeeklyReviewChartCard } from './WeeklyReviewChartCard';
-import { MethodoPerformanceDashboard } from './MethodoPerformanceDashboard';
+// VAGUE 4 (v4-3) — Chargement paresseux des sous-vues lourdes (exports nommés)
+// pour alléger le chunk principal du hub تقدّمي (coupe mobile 360/390 px).
+const InteractiveMethodoRadarChart = lazy(() =>
+  import('./InteractiveMethodoRadarChart').then((m) => ({ default: m.InteractiveMethodoRadarChart })),
+);
+const InstructionDecompositionChartCard = lazy(() =>
+  import('./InstructionDecompositionChartCard').then((m) => ({ default: m.InstructionDecompositionChartCard })),
+);
+const WeeklyReviewChartCard = lazy(() =>
+  import('./WeeklyReviewChartCard').then((m) => ({ default: m.WeeklyReviewChartCard })),
+);
+const MethodoPerformanceDashboard = lazy(() =>
+  import('./MethodoPerformanceDashboard').then((m) => ({ default: m.MethodoPerformanceDashboard })),
+);
+const WilayaLeagueLeaderboardCard = lazy(() =>
+  import('./WilayaLeagueLeaderboardCard').then((m) => ({ default: m.WilayaLeagueLeaderboardCard })),
+);
+const TopTenBacEssayErrorsPanel = lazy(() =>
+  import('./TopTenBacEssayErrorsPanel').then((m) => ({ default: m.TopTenBacEssayErrorsPanel })),
+);
+
+// VAGUE 4 (v4-3) — Fallback commun pendant le chargement paresseux.
+// Skeleton neutre (pas de chiffre fictif), hauteur stable pour éviter le saut.
+/**
+ * VAGUE 4 (v4-2.1) — Scores « non mesurés » (tout à 0).
+ *
+ * L'état initial de `methodoState` pré-remplit le radar à 25–30 % : ce sont
+ * des valeurs de départ, PAS des mesures de maîtrise. Tant qu'aucune session
+ * réelle n'est enregistrée, le hub doit donc traiter ces axes comme non
+ * mesurés pour n'afficher aucun pourcentage fictif.
+ */
+const UNMEASURED_RADAR_SCORES: Record<ChecklistId, number> = Object.freeze(
+  Object.fromEntries(CHECKLISTS.map((c) => [c.id, 0])) as Record<ChecklistId, number>,
+);
+
+function LazyPanelFallback({ labelAr }: { labelAr: string }) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="space-y-2.5 rounded-2xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+    >
+      <p className="text-xs font-extrabold text-stone-500 dark:text-slate-400">
+        {labelAr}
+      </p>
+      <div className="h-3 w-2/3 animate-pulse rounded-full bg-stone-200 dark:bg-slate-800" />
+      <div className="h-3 w-1/2 animate-pulse rounded-full bg-stone-200 dark:bg-slate-800" />
+    </div>
+  );
+}
 import { BacRankHeroCard } from './BacRankHeroCard';
 import { WeeklyMysteryChestCard } from './WeeklyMysteryChestCard';
-import { WilayaLeagueLeaderboardCard } from './WilayaLeagueLeaderboardCard';
 import { AlmostFullNudgeBanner } from './AlmostFullNudgeBanner';
 import { CaptainEmotionalPulseBar } from './CaptainEmotionalPulseBar';
-import { TopTenBacEssayErrorsPanel } from './TopTenBacEssayErrorsPanel';
 import BoutonMorchid from './BoutonMorchid';
 import {
   computeEssayErrorsAuditSummary,
@@ -220,14 +267,22 @@ export function TakadoumiView({
   const [draftDay, setDraftDay] = useState<number>(methodoState.current_day);
   const [syncCompletedDays, setSyncCompletedDays] = useState(true);
   const [adminFeedbackAr, setAdminFeedbackAr] = useState<string | null>(null);
+  // VAGUE 4 (v4-3) — Coupe mobile : détails du hub repliés par défaut.
+  const [hubDetailsOpen, setHubDetailsOpen] = useState(false);
   const titleTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
+
+  // VAGUE 4 (v4-2.3) — Défense en profondeur : le panneau admin caché n'existe
+  // qu'en DEV **et** si le parent a fourni la prop. Ce garde-fou local protège
+  // les 3 déclencheurs (Alt+Shift+D, 5 taps sur le titre, rendu JSX) même si
+  // App.tsx venait à régresser.
+  const canUseAdminPanel = import.meta.env.DEV && Boolean(onSetManualCurrentDay);
 
   useEffect(() => {
     setDraftDay(methodoState.current_day);
   }, [methodoState.current_day]);
 
   useEffect(() => {
-    if (!onSetManualCurrentDay) return;
+    if (!canUseAdminPanel) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
@@ -236,10 +291,10 @@ export function TakadoumiView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onSetManualCurrentDay]);
+  }, [canUseAdminPanel]);
 
   const handleSecretTitleTap = () => {
-    if (!onSetManualCurrentDay) return;
+    if (!canUseAdminPanel) return;
     const now = Date.now();
     if (now - titleTapRef.current.lastAt > 1600) {
       titleTapRef.current = { count: 1, lastAt: now };
@@ -320,19 +375,48 @@ export function TakadoumiView({
   const baselineAverage = computeRadarAverageScore(baselineScores);
   const overallDelta = currentAverage - baselineAverage;
 
+  // VAGUE 4 (v4-2.1) — État vierge Jour 1 : aucune session réelle enregistrée.
+  const hasSession = useMemo(() => hasRecordedSession(methodoState), [methodoState]);
+
+  // VAGUE 4 (point 5) — Lectures localStorage sorties du corps JSX.
+  // IMPORTANT : ces useMemo sont au niveau racine du composant (jamais dans une
+  // branche conditionnelle), sinon le nombre de hooks changerait selon la
+  // section active et React lèverait une erreur d'ordre de hooks.
+  const savedDiag = useMemo(
+    () => (onOpenWeakGradeDiagnostic ? loadSavedWeakGradePrescription() : null),
+    [onOpenWeakGradeDiagnostic],
+  );
+  const top10Audit = useMemo(
+    () =>
+      computeEssayErrorsAuditSummary({
+        flaggedIds: loadFlaggedEssayErrorIds(),
+        frequentTrapsHit: methodoState.frequent_traps_hit,
+      }),
+    [methodoState.frequent_traps_hit],
+  );
+  const sprint10DoneIds = useMemo(() => loadSprint10DoneIds(), []);
+
+  // VAGUE 4 (v4-2.1) — Aucun pourcentage / note fictif sur le hub avant une
+  // vraie session : les scores d'amorçage (25–30 %) sont masqués (tout à 0)
+  // jusqu'au premier enregistrement.
+  const hubRadarScores = hasSession ? methodoState.radar_scores : UNMEASURED_RADAR_SCORES;
+  const hubHistory = hasSession ? fullHistory : [];
+  const hubAverage = hasSession ? currentAverage : 0;
+  const hubOverallDelta = hasSession ? overallDelta : 0;
+
   const hubRadarAnalytics = useMemo(
     () =>
       computeAdvancedRadarAnalytics(
-        methodoState.radar_scores,
-        fullHistory,
+        hubRadarScores,
+        hubHistory,
         'mastery_80',
       ),
-    [methodoState.radar_scores, fullHistory],
+    [hubRadarScores, hubHistory],
   );
 
   const hubMiniRadar = useMemo(
-    () => buildCompactMiniRadarGeometry(methodoState.radar_scores, 190, 80),
-    [methodoState.radar_scores],
+    () => buildCompactMiniRadarGeometry(hubRadarScores, 190, 80),
+    [hubRadarScores],
   );
 
   const checkpointProgress = getWeeklyCheckpointProgress(methodoState);
@@ -399,6 +483,22 @@ export function TakadoumiView({
 
   const masteredSkillsCount = skillRows.filter((r) => r.tier.id === 'mastered').length;
 
+  // VAGUE 4 (v4-2.1) — Sur le hub, l'état vierge ne doit pas exposer les
+  // scores d'amorçage (25–30 %) : on affiche des lignes « non mesurées ».
+  const hubSkillRows = hasSession ? skillRows : computeSkillProgressRows(UNMEASURED_RADAR_SCORES, []);
+  const hubMasteredSkillsCount = hubSkillRows.filter((r) => r.tier.id === 'mastered').length;
+
+  // VAGUE 4 (v4-2.2) — Source de vérité UNIQUE de la compétence faible : le
+  // diagnostic du coach. Le libellé affiché, le score affiché ET le drill
+  // lancé au clic dérivent tous deux de ce même id (fin de la divergence
+  // `weakest` (skillRows) vs `coachDiagnostic.weakestChecklistId`).
+  const coachWeakId = coachDiagnostic.weakestChecklistId;
+  const coachWeakChecklist = CHECKLIST_MAP[coachWeakId] ?? weakest.checklist;
+  const coachWeakLabel = coachWeakChecklist.title_ar;
+  // `weakestScore` du diagnostic correspond par construction à `coachWeakId`
+  // (même objet source) : le pourcentage affiché ne peut plus diverger.
+  const coachWeakScore = coachDiagnostic.weakestScore;
+
   const openSection = (next: TakadoumiSection) => {
     setActiveSection(next);
     if (typeof window !== 'undefined') {
@@ -413,13 +513,6 @@ export function TakadoumiView({
        * =================================================================== */}
       {activeSection === 'hub' && (() => {
         const studentLevelInfo = getStudentLevelInfo(activeGamification.totalXp);
-        const savedDiag = onOpenWeakGradeDiagnostic
-          ? loadSavedWeakGradePrescription()
-          : null;
-        const top10Audit = computeEssayErrorsAuditSummary({
-          flaggedIds: loadFlaggedEssayErrorIds(),
-          frequentTrapsHit: methodoState.frequent_traps_hit,
-        });
 
         return (
           <section
@@ -431,14 +524,60 @@ export function TakadoumiView({
             <StudentLevelRoadmapCard
               totalXp={activeGamification.totalXp}
               estimatedGrade={estimatedGrade}
-              radarAverage={currentAverage}
-              radarDelta={overallDelta}
+              radarAverage={hubAverage}
+              radarDelta={hubOverallDelta}
               streakDays={methodoState.streak_days}
+              hasRecordedSession={hasSession}
               onShare={onOpenShareCard}
               onTitleTap={handleSecretTitleTap}
             />
 
-            {/* Compact Smart Alert Row (only if active) */}
+            {/* VAGUE 4 (v4-2.1) — Mission courte Jour 1 (aucun faux chiffre) */}
+            {!hasSession && (
+              <div
+                data-testid="takadoumi-fresh-mission"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-teal-200/80 bg-teal-50/70 px-3.5 py-3 dark:border-teal-500/35 dark:bg-teal-950/35"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-stone-950 dark:text-white">
+                    مهمة اليوم الأول
+                  </p>
+                  <p className="mt-0.5 text-xs font-bold leading-relaxed text-stone-600 dark:text-slate-300">
+                    لا نسب ولا تقديرات بعد — ابدأ أول تمرين منهجي وسيبدأ رادارك بالتقدّم فعلياً.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* VAGUE 4 (v4-3) — UN SEUL CTA primaire plein-largeur au-dessus du fold */}
+            <button
+              type="button"
+              data-testid="takadoumi-hub-primary-cta"
+              onClick={() => onStartTargetedChecklist(coachWeakId)}
+              className="inline-flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-teal-700 px-4 text-sm font-black text-white shadow-sm transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+            >
+              <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+              <span>درّب الآن</span>
+              <span aria-hidden="true" className="text-teal-200 dark:text-teal-900">·</span>
+              <span className="truncate">{coachWeakLabel}</span>
+            </button>
+
+            {/* VAGUE 4 (v4-3) — Détails repliés par défaut (coupe mobile) */}
+            {!hubDetailsOpen ? (
+              <button
+                type="button"
+                data-testid="takadoumi-hub-details-toggle"
+                aria-expanded={hubDetailsOpen}
+                onClick={() => setHubDetailsOpen(true)}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-white text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                <span>عرض التفاصيل</span>
+              </button>
+            ) : (
+              <>
+            {/* Compact Smart Alert Row (only if active) — VAGUE 4 (v4-3) :
+                déplacé dans les détails pour tenir le fold mobile 360/390 px. */}
             {activeSmartAlert && (
               <div
                 role="alert"
@@ -463,7 +602,7 @@ export function TakadoumiView({
                         ? onOpenSmartAlertCard(activeSmartAlert.checklistId)
                         : onStartTargetedChecklist(activeSmartAlert.checklistId)
                     }
-                    className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950"
                   >
                     <span>راجع</span>
                   </button>
@@ -473,7 +612,7 @@ export function TakadoumiView({
                       data-testid="takadoumi-smart-alert-dismiss-btn"
                       onClick={() => onDismissSmartAlert(activeSmartAlert.checklistId)}
                       aria-label="إخفاء التنبيه الذكي"
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-amber-900 hover:bg-amber-200/60 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                      className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-amber-900 hover:bg-amber-200/60 dark:text-amber-200 dark:hover:bg-amber-900/50"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
@@ -503,7 +642,7 @@ export function TakadoumiView({
                     aria-selected={progressTab === 'methodology'}
                     data-testid="takadoumi-tab-methodology"
                     onClick={() => setProgressTab('methodology')}
-                    className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold transition-colors ${
+                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold transition-colors ${
                       progressTab === 'methodology'
                         ? 'bg-white text-emerald-800 shadow-2xs dark:bg-slate-900 dark:text-emerald-300'
                         : 'text-stone-600 hover:text-stone-950 dark:text-slate-400 dark:hover:text-white'
@@ -518,7 +657,7 @@ export function TakadoumiView({
                     aria-selected={progressTab === 'domains'}
                     data-testid="takadoumi-tab-domains"
                     onClick={() => setProgressTab('domains')}
-                    className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold transition-colors ${
+                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-extrabold transition-colors ${
                       progressTab === 'domains'
                         ? 'bg-white text-teal-800 shadow-2xs dark:bg-slate-900 dark:text-teal-300'
                         : 'text-stone-600 hover:text-stone-950 dark:text-slate-400 dark:hover:text-white'
@@ -540,7 +679,11 @@ export function TakadoumiView({
                           data-testid="takadoumi-hub-mini-radar"
                           viewBox={`0 0 ${hubMiniRadar.size} ${hubMiniRadar.size}`}
                           role="img"
-                          aria-label={`رادار أفعال الأداء السبعة بنسبة إتقان ${hubRadarAnalytics.weightedMasteryPct}%`}
+                          aria-label={
+                            hasSession
+                              ? `رادار أفعال الأداء السبعة بنسبة إتقان ${hubRadarAnalytics.weightedMasteryPct}%`
+                              : 'رادار أفعال الأداء السبعة — لم تُقيس أي مهارة بعد'
+                          }
                           className="h-auto w-full overflow-visible"
                         >
                           {hubMiniRadar.ringPolygons.map((pts, idx) => (
@@ -593,22 +736,26 @@ export function TakadoumiView({
                       </div>
 
                       <div className="mt-1.5 flex items-center gap-2 text-xs font-extrabold tabular-nums">
-                        <span className="text-emerald-700 dark:text-emerald-300">
-                          {hubRadarAnalytics.weightedMasteryPct}%
-                        </span>
+                        {hasSession ? (
+                          <span className="text-emerald-700 dark:text-emerald-300">
+                            {hubRadarAnalytics.weightedMasteryPct}%
+                          </span>
+                        ) : (
+                          <span className="text-stone-500 dark:text-slate-400">لم تُقيس بعد</span>
+                        )}
                         <span aria-hidden="true" className="text-stone-300 dark:text-slate-700">·</span>
                         <span className="text-stone-500 dark:text-slate-400">
-                          {masteredSkillsCount}/{CHECKLISTS.length} متقن
+                          {hubMasteredSkillsCount}/{CHECKLISTS.length} متقن
                         </span>
                       </div>
                     </div>
 
                     {/* Scannable 7-Verb Mini Bars (Zero paragraphs) */}
                     <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:col-span-7">
-                      {skillRows.map((row, idx) => {
+                      {hubSkillRows.map((row, idx) => {
                         const verb = SEVEN_BAC_ACTION_VERBS[row.checklist.id];
                         const isSeventhSpan =
-                          idx === skillRows.length - 1 && skillRows.length % 2 === 1;
+                          idx === hubSkillRows.length - 1 && hubSkillRows.length % 2 === 1;
                         return (
                           <button
                             key={row.checklist.id}
@@ -649,11 +796,12 @@ export function TakadoumiView({
                   {/* Direct 1-Line Next Action: Train Weakest Skill or Open Detailed Radar */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 dark:border-slate-800">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                      <p className="text-xs font-bold text-stone-500 dark:text-slate-400">
                         نقطة الرفع الآن
                       </p>
                       <p className="truncate text-xs font-black text-stone-950 sm:text-sm dark:text-white">
-                        {weakest.checklist.title_ar} ({weakest.current}%)
+                        {coachWeakLabel}
+                        {hasSession ? ` (${coachWeakScore}%)` : ''}
                       </p>
                     </div>
 
@@ -661,8 +809,8 @@ export function TakadoumiView({
                       <button
                         type="button"
                         data-testid="takadoumi-coach-train-btn"
-                        onClick={() => onStartTargetedChecklist(coachDiagnostic.weakestChecklistId)}
-                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                        onClick={() => onStartTargetedChecklist(coachWeakId)}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
                       >
                         <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                         <span>درّب الآن</span>
@@ -675,7 +823,7 @@ export function TakadoumiView({
                           setMethodoSubTab('radar');
                           openSection('methodology');
                         }}
-                        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         <span>التفاصيل</span>
                         <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -719,7 +867,7 @@ export function TakadoumiView({
                     type="button"
                     data-testid="takadoumi-card-domains"
                     onClick={() => openSection('domains')}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-1.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100/80 dark:border-teal-500/35 dark:bg-teal-950/35 dark:text-teal-200 dark:hover:bg-teal-950/60"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-1.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100/80 dark:border-teal-500/35 dark:bg-teal-950/35 dark:text-teal-200 dark:hover:bg-teal-950/60"
                   >
                     <span>عرض الوحدات</span>
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -832,7 +980,7 @@ export function TakadoumiView({
                 data-testid="takadoumi-secondary-tools-toggle"
                 aria-expanded={secondaryToolsOpen}
                 onClick={() => setSecondaryToolsOpen((prev) => !prev)}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-right text-xs font-extrabold text-stone-700 transition-colors hover:text-stone-950 dark:text-slate-300 dark:hover:text-white"
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-right text-xs font-extrabold text-stone-700 transition-colors hover:text-stone-950 dark:text-slate-300 dark:hover:text-white"
               >
                 <span className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -879,7 +1027,7 @@ export function TakadoumiView({
                           saveStreakShieldState(next);
                           setStreakShield(next);
                         }}
-                        className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                           streakShield.armed && streakShield.availableCount > 0
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200'
                             : 'border-stone-200 bg-stone-50 text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -894,10 +1042,10 @@ export function TakadoumiView({
                           type="button"
                           data-testid="takadoumi-open-sprint10-btn"
                           onClick={() => onOpenSeasonalSprint('sprint10')}
-                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-extrabold text-amber-950 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200"
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-extrabold text-amber-950 transition-colors hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200"
                         >
                           <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>سبرينت 10 أيام ({loadSprint10DoneIds().length}/10)</span>
+                          <span>سبرينت 10 أيام ({sprint10DoneIds.length}/10)</span>
                         </button>
                       )}
                     </div>
@@ -920,7 +1068,7 @@ export function TakadoumiView({
                               type="button"
                               onClick={() => handleToggleChecklistItem(item.id)}
                               aria-label={done ? `إلغاء إنجاز ${item.titleAr}` : `تحديد ${item.titleAr} كمُنجز`}
-                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-right"
+                              className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-2 text-right"
                             >
                               {done ? (
                                 <CheckCircle2
@@ -953,7 +1101,7 @@ export function TakadoumiView({
                                   onStartDailyDrill?.();
                                 }
                               }}
-                              className="inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-extrabold text-teal-800 transition-colors hover:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-teal-300"
+                              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-extrabold text-teal-800 transition-colors hover:border-teal-500 dark:border-slate-700 dark:bg-slate-900 dark:text-teal-300"
                             >
                               <Play className="h-3 w-3 fill-current" aria-hidden="true" />
                               <span>ابدأ</span>
@@ -966,6 +1114,23 @@ export function TakadoumiView({
                 </div>
               )}
             </div>
+
+            {/* VAGUE 4 (v4-3) — Replier les détails (retour au fold compact) */}
+            <button
+              type="button"
+              data-testid="takadoumi-hub-details-collapse"
+              aria-expanded={hubDetailsOpen}
+              onClick={() => setHubDetailsOpen(false)}
+              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-stone-200 bg-white text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <ChevronDown
+                className="h-4 w-4 rotate-180"
+                aria-hidden="true"
+              />
+              <span>إخفاء التفاصيل</span>
+            </button>
+              </>
+            )}
           </section>
         );
       })()}
@@ -982,7 +1147,7 @@ export function TakadoumiView({
             type="button"
             data-testid="takadoumi-back-to-hub"
             onClick={() => openSection('hub')}
-            className="inline-flex min-h-[40px] w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-extrabold text-stone-800 transition-colors hover:bg-stone-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex min-h-[44px] w-fit cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-xs font-extrabold text-stone-800 transition-colors hover:bg-stone-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
           >
             <ArrowRight className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
             <span>كل أيقونات تقدّمي</span>
@@ -1002,7 +1167,7 @@ export function TakadoumiView({
                   data-testid={`takadoumi-quick-${item.id}`}
                   aria-current={isSelected ? 'page' : undefined}
                   onClick={() => openSection(item.id)}
-                  className={`inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors sm:flex-initial ${
+                  className={`inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition-colors sm:flex-initial ${
                     isSelected
                       ? 'bg-stone-900 text-white dark:bg-teal-500 dark:text-slate-950'
                       : 'text-stone-600 hover:text-stone-950 dark:text-slate-400 dark:hover:text-white'
@@ -1021,10 +1186,12 @@ export function TakadoumiView({
        * SUB-VIEW 0: DEDICATED TOP 10 BAC SVT ESSAY ERRORS DIAGNOSTIC
        * =================================================================== */}
       {activeSection === 'top10_errors' && (
-        <TopTenBacEssayErrorsPanel
-          frequentTrapsHit={methodoState.frequent_traps_hit}
-          onStartTargetedChecklist={onStartTargetedChecklist}
-        />
+        <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل تحليل الأخطاء..." />}>
+          <TopTenBacEssayErrorsPanel
+            frequentTrapsHit={methodoState.frequent_traps_hit}
+            onStartTargetedChecklist={onStartTargetedChecklist}
+          />
+        </Suspense>
       )}
 
       {/* =====================================================================
@@ -1083,7 +1250,7 @@ export function TakadoumiView({
                       setTimeRange(item.id);
                       setSelectedPointIndex(null);
                     }}
-                    className={`min-h-[34px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1 text-xs font-extrabold transition-colors ${
+                    className={`min-h-[44px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1 text-xs font-extrabold transition-colors ${
                       active
                         ? 'bg-stone-900 text-white dark:bg-teal-500 dark:text-slate-950'
                         : 'text-stone-600 hover:text-stone-950 dark:text-slate-400 dark:hover:text-white'
@@ -1108,7 +1275,7 @@ export function TakadoumiView({
               aria-selected={methodoSubTab === 'radar'}
               data-testid="takadoumi-tab-overview"
               onClick={() => setMethodoSubTab('radar')}
-              className={`min-h-[38px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
+              className={`min-h-[44px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
                 methodoSubTab === 'radar'
                   ? 'bg-white text-stone-950 shadow-xs dark:bg-slate-950 dark:text-white'
                   : 'text-stone-600 hover:text-stone-950 dark:text-slate-300 dark:hover:text-white'
@@ -1122,7 +1289,7 @@ export function TakadoumiView({
               aria-selected={methodoSubTab === 'skills'}
               data-testid="takadoumi-tab-skills"
               onClick={() => setMethodoSubTab('skills')}
-              className={`min-h-[38px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
+              className={`min-h-[44px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
                 methodoSubTab === 'skills'
                   ? 'bg-white text-stone-950 shadow-xs dark:bg-slate-950 dark:text-white'
                   : 'text-stone-600 hover:text-stone-950 dark:text-slate-300 dark:hover:text-white'
@@ -1136,7 +1303,7 @@ export function TakadoumiView({
               aria-selected={methodoSubTab === 'decomposition'}
               data-testid="takadoumi-tab-decomposition"
               onClick={() => setMethodoSubTab('decomposition')}
-              className={`min-h-[38px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
+              className={`min-h-[44px] cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
                 methodoSubTab === 'decomposition'
                   ? 'bg-white text-stone-950 shadow-xs dark:bg-slate-950 dark:text-white'
                   : 'text-stone-600 hover:text-stone-950 dark:text-slate-300 dark:hover:text-white'
@@ -1148,23 +1315,25 @@ export function TakadoumiView({
 
           {methodoSubTab === 'radar' && (
             <div className="space-y-4">
-              <InteractiveMethodoRadarChart
-                radarScores={methodoState.radar_scores}
-                radarHistory={fullHistory}
-                skillRows={skillRows}
-                strongest={strongest}
-                weakest={weakest}
-                focusedSkill={focus}
-                onSelectSkill={(checklistId) => {
-                  setFocus(checklistId);
-                  setSelectedPointIndex(null);
-                }}
-                onResetFocusAll={() => {
-                  setFocus('all');
-                  setSelectedPointIndex(null);
-                }}
-                onStartTargetedChecklist={onStartTargetedChecklist}
-              />
+              <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل الرادار التفاعلي..." />}>
+                <InteractiveMethodoRadarChart
+                  radarScores={methodoState.radar_scores}
+                  radarHistory={fullHistory}
+                  skillRows={skillRows}
+                  strongest={strongest}
+                  weakest={weakest}
+                  focusedSkill={focus}
+                  onSelectSkill={(checklistId) => {
+                    setFocus(checklistId);
+                    setSelectedPointIndex(null);
+                  }}
+                  onResetFocusAll={() => {
+                    setFocus('all');
+                    setSelectedPointIndex(null);
+                  }}
+                  onStartTargetedChecklist={onStartTargetedChecklist}
+                />
+              </Suspense>
 
               {/* Evolution Over Time Line/Area Chart */}
               <section
@@ -1198,7 +1367,7 @@ export function TakadoumiView({
                       <div className="font-extrabold text-stone-950 dark:text-white">
                         {activePoint.labelAr} · {activePoint.value}%
                       </div>
-                      <div className="text-[11px] text-stone-500 dark:text-slate-400">
+                      <div className="text-xs text-stone-500 dark:text-slate-400">
                         {activePoint.shortDateAr}
                       </div>
                     </div>
@@ -1218,7 +1387,7 @@ export function TakadoumiView({
                       setFocus('all');
                       setSelectedPointIndex(null);
                     }}
-                    className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
+                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
                       focus === 'all'
                         ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                         : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1243,7 +1412,7 @@ export function TakadoumiView({
                           setFocus(chk.id);
                           setSelectedPointIndex(null);
                         }}
-                        className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors ${
                           active
                             ? 'border-stone-900 bg-stone-900 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                             : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1307,7 +1476,7 @@ export function TakadoumiView({
                             y={y + 4}
                             textAnchor="end"
                             fill="var(--radar-tick-fill)"
-                            className="text-[11px] font-bold tabular-nums"
+                            className="text-xs font-bold tabular-nums"
                           >
                             {tick}%
                           </text>
@@ -1390,7 +1559,7 @@ export function TakadoumiView({
                               y={evolution.height - 12}
                               textAnchor="middle"
                               fill="var(--radar-tick-fill)"
-                              className="text-[10px] font-bold"
+                              className="text-xs font-bold"
                             >
                               {pt.shortDateAr}
                             </text>
@@ -1412,11 +1581,11 @@ export function TakadoumiView({
                     </p>
                     <button
                       type="button"
-                      onClick={() => onStartTargetedChecklist(weakest.checklist.id)}
-                      className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                      onClick={() => onStartTargetedChecklist(coachWeakId)}
+                      className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                      <span>ابدأ تدريب {weakest.checklist.short_ar}</span>
+                      <span>ابدأ تدريب {coachWeakChecklist.short_ar}</span>
                     </button>
                   </div>
                 ) : (
@@ -1441,20 +1610,24 @@ export function TakadoumiView({
 
           {methodoSubTab === 'decomposition' && (
             <div className="space-y-4">
-              <InstructionDecompositionChartCard
-                radarHistory={fullHistory}
-                recordedSessions={decompositionSessions}
-                timeRange={timeRange}
-                isDark={methodoState.theme === 'dark'}
-                onStartTargetedChecklist={onStartTargetedChecklist}
-                onOpenManhadjiya={onOpenManhadjiya}
-              />
-              <MethodoPerformanceDashboard
-                methodoState={methodoState}
-                onStartDailyDrill={
-                  onStartDailyDrill ?? (() => onStartTargetedChecklist(weakest.checklist.id))
-                }
-              />
+              <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل تحليل تفكيك التعليمات..." />}>
+                <InstructionDecompositionChartCard
+                  radarHistory={fullHistory}
+                  recordedSessions={decompositionSessions}
+                  timeRange={timeRange}
+                  isDark={methodoState.theme === 'dark'}
+                  onStartTargetedChecklist={onStartTargetedChecklist}
+                  onOpenManhadjiya={onOpenManhadjiya}
+                />
+              </Suspense>
+              <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل لوحة الأداء..." />}>
+                <MethodoPerformanceDashboard
+                  methodoState={methodoState}
+                  onStartDailyDrill={
+                    onStartDailyDrill ?? (() => onStartTargetedChecklist(coachWeakId))
+                  }
+                />
+              </Suspense>
             </div>
           )}
 
@@ -1476,7 +1649,7 @@ export function TakadoumiView({
                   <button
                     type="button"
                     onClick={onGoToRoadmap}
-                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     <span>مسار الـ 100 يوم</span>
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1547,7 +1720,7 @@ export function TakadoumiView({
                           type="button"
                           data-testid={`train-skill-${row.checklist.id}`}
                           onClick={() => onStartTargetedChecklist(row.checklist.id)}
-                          className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-600/30 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/25"
+                          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-teal-600/30 bg-teal-50 px-3.5 py-2 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-400/30 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/25"
                         >
                           <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                           <span>درّب الآن</span>
@@ -1649,11 +1822,11 @@ export function TakadoumiView({
                 <button
                   type="button"
                   data-testid="takadoumi-coach-train-btn"
-                  onClick={() => onStartTargetedChecklist(coachDiagnostic.weakestChecklistId)}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                  onClick={() => onStartTargetedChecklist(coachWeakId)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  <span>درّب {weakest.checklist.short_ar} الآن</span>
+                  <span>درّب {coachWeakChecklist.short_ar} الآن</span>
                 </button>
                 <BoutonMorchid
                   origine="takadoumi-plan"
@@ -1664,18 +1837,20 @@ export function TakadoumiView({
             }
           />
 
-          <WeeklyReviewChartCard
-            methodoState={methodoState}
-            curriculumProgress={curriculumProgress}
-            lessonSm2Store={lessonSm2Store}
-            extraReviewedChapters={extraReviewedChapters}
-          />
+          <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل المراجعة الأسبوعية..." />}>
+            <WeeklyReviewChartCard
+              methodoState={methodoState}
+              curriculumProgress={curriculumProgress}
+              lessonSm2Store={lessonSm2Store}
+              extraReviewedChapters={extraReviewedChapters}
+            />
+          </Suspense>
 
           <div className="flex justify-end">
             <button
               type="button"
               onClick={onGoToRoadmap}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-600/35 bg-teal-50 px-4 py-2 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-400/35 dark:bg-teal-500/15 dark:text-teal-200"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-teal-600/35 bg-teal-50 px-4 py-2 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-100 dark:border-teal-400/35 dark:bg-teal-500/15 dark:text-teal-200"
             >
               <span>فتح جدول مسار الـ {TOTAL_BAC_DAYS} يوم الكامل</span>
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1730,25 +1905,27 @@ export function TakadoumiView({
             latestRevealedReward={latestRevealedReward}
             onClaimChest={() => onClaimMysteryChest?.()}
             onStartDailyDrill={
-              onStartDailyDrill ?? (() => onStartTargetedChecklist(weakest.checklist.id))
+              onStartDailyDrill ?? (() => onStartTargetedChecklist(coachWeakId))
             }
           />
 
-          <WilayaLeagueLeaderboardCard
-            wilayaCode={activeGamification.wilayaCode}
-            studentName={activeGamification.studentName}
-            weeklyXp={activeGamification.weeklyXp}
-            streakDays={methodoState.streak_days}
-            onChangeWilaya={(code) => onChangeWilaya?.(code)}
-            onChangeStudentName={(name) => onChangeStudentName?.(name)}
-          />
+          <Suspense fallback={<LazyPanelFallback labelAr="جارٍ تحميل ترتيب الولاية..." />}>
+            <WilayaLeagueLeaderboardCard
+              wilayaCode={activeGamification.wilayaCode}
+              studentName={activeGamification.studentName}
+              weeklyXp={activeGamification.weeklyXp}
+              streakDays={methodoState.streak_days}
+              onChangeWilaya={(code) => onChangeWilaya?.(code)}
+              onChangeStudentName={(name) => onChangeStudentName?.(name)}
+            />
+          </Suspense>
         </div>
       )}
 
       {/* =====================================================================
        * HIDDEN ADMINISTRATIVE CONTROL PANEL (100-Day Path Testing)
        * =================================================================== */}
-      {onSetManualCurrentDay && (
+      {canUseAdminPanel && (
         <div className="pt-1">
           {adminOpen && (
             <section
@@ -1766,7 +1943,7 @@ export function TakadoumiView({
                     <h2 className="text-sm font-extrabold text-amber-950 dark:text-amber-100">
                       لوحة التحكم الإدارية المخفية · اختبار مسار الـ {TOTAL_BAC_DAYS} يوم
                     </h2>
-                    <p className="text-[11px] font-semibold text-amber-900/80 dark:text-amber-200/80">
+                    <p className="text-xs font-semibold text-amber-900/80 dark:text-amber-200/80">
                       تعديل <code dir="ltr" className="font-mono font-bold">current_day</code> يدوياً
                       من 1 إلى {TOTAL_BAC_DAYS} لمعاينة التقدم والمراحل
                     </p>
@@ -1778,7 +1955,7 @@ export function TakadoumiView({
                   data-testid="takadoumi-admin-close"
                   onClick={() => setAdminOpen(false)}
                   aria-label="إغلاق لوحة التحكم الإدارية"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-500/20"
+                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-900 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-500/20"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -1794,7 +1971,7 @@ export function TakadoumiView({
                       <span>اليوم المستهدف في المسار (1 – {TOTAL_BAC_DAYS})</span>
                       <span
                         data-testid="takadoumi-admin-current-badge"
-                        className="rounded-md bg-amber-200/80 px-2 py-0.5 text-[11px] font-extrabold text-amber-950 tabular-nums dark:bg-amber-500/30 dark:text-amber-100"
+                        className="rounded-md bg-amber-200/80 px-2 py-0.5 text-xs font-extrabold text-amber-950 tabular-nums dark:bg-amber-500/30 dark:text-amber-100"
                       >
                         الحالي: اليوم {methodoState.current_day} / {TOTAL_BAC_DAYS}
                       </span>
@@ -1863,7 +2040,7 @@ export function TakadoumiView({
                           : 'محاكاة الباك الحقيقي (BAC)'}
                     </span>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-stone-700 dark:text-slate-300">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-stone-700 dark:text-slate-300">
                     <input
                       type="checkbox"
                       data-testid="takadoumi-admin-sync-checkbox"
@@ -1883,7 +2060,7 @@ export function TakadoumiView({
                         type="button"
                         data-testid={`takadoumi-admin-preset-${preset}`}
                         onClick={() => applyManualDay(preset)}
-                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums transition-colors ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border px-2.5 py-1 text-xs font-extrabold tabular-nums transition-colors ${
                           methodoState.current_day === preset
                             ? 'border-stone-900 bg-stone-900 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                             : 'border-amber-300 bg-white text-amber-950 hover:bg-amber-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-amber-500/20'
@@ -1899,7 +2076,7 @@ export function TakadoumiView({
                       type="button"
                       data-testid="takadoumi-admin-reset-btn"
                       onClick={() => applyManualDay(1)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
                       <span>إعادة لليوم 1</span>
@@ -1908,7 +2085,7 @@ export function TakadoumiView({
                       type="button"
                       data-testid="takadoumi-admin-goto-roadmap"
                       onClick={onGoToRoadmap}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-extrabold text-teal-900 hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/20"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-extrabold text-teal-900 hover:bg-teal-100 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200 dark:hover:bg-teal-500/20"
                     >
                       <span>فتح مسار الـ {TOTAL_BAC_DAYS} يوم</span>
                       <ArrowLeft className="h-3 w-3" aria-hidden="true" />

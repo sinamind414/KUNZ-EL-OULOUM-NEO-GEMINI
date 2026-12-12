@@ -1,6 +1,6 @@
 // src/lib/gamificationEngine.ts
 // Healthy-dopamine gamification engine for Kunz El Ouloum BAC SVT:
-// - 4 Official BAC Ranks (مبتدئ -> صائد التعليمات -> خبير الوثائق -> مشروع 20/20)
+// - 5 Official BAC Ranks (مبتدئ -> مقبول -> جيّد -> جيّد جداً -> ممتاز)
 // - XP & Weekly XP (automatically resets every Sunday 00:00 for fair competition)
 // - QCM Combo multipliers (x3 / x5)
 // - Friday Weekly Boss Mystery Chest with permanent secret reward vault
@@ -15,8 +15,14 @@ import {
   type UserMethodoState,
 } from './methodoEngine';
 import { getCurrentWeekWindow } from './wilayaLeaderboard';
+import { STUDENT_LEVEL_TIERS } from './studentLevel';
 
-export type BacRankId = 'beginner' | 'consigne_hunter' | 'doc_expert' | 'project_20';
+export type BacRankId =
+  | 'beginner'
+  | 'consigne_hunter'
+  | 'doc_expert'
+  | 'project_20'
+  | 'excellence';
 
 export interface BacRankMeta {
   id: BacRankId;
@@ -29,52 +35,72 @@ export interface BacRankMeta {
   badgeClasses: string;
 }
 
-export const BAC_RANKS: readonly BacRankMeta[] = [
-  {
-    id: 'beginner',
-    level: 1,
-    titleAr: 'مبتدئ',
+/**
+ * VAGUE 4 (v4-2 · UX-02) — ÉCHELLE XP UNIQUE.
+ *
+ * `STUDENT_LEVEL_TIERS` (src/lib/studentLevel.ts) est l'UNIQUE source de vérité
+ * des paliers XP (0 / 200 / 600 / 1200 / 2200). `BAC_RANKS` en est DÉRIVÉ :
+ * mêmes seuils, mêmes mentions, mêmes couleurs de blason. Un élève affiche donc
+ * exactement le même rang partout dans l'application (hub `تقدّمي`, carte de
+ * rang, classement de wilaya…).
+ */
+const BAC_RANK_IDS: readonly BacRankId[] = [
+  'beginner',
+  'consigne_hunter',
+  'doc_expert',
+  'project_20',
+  'excellence',
+];
+
+/** Traitement « flavor » (sous-titre + classes du badge) par rang. */
+const BAC_RANK_FLAVOR: Record<
+  BacRankId,
+  { subtitleAr: string; badgeClasses: string }
+> = {
+  beginner: {
     subtitleAr: 'انطلاقة المنهجية السليمة',
-    minXp: 0,
-    nextXp: 300,
-    accentHex: '#64748b',
     badgeClasses:
       'border-stone-300 bg-stone-100 text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
   },
-  {
-    id: 'consigne_hunter',
-    level: 2,
-    titleAr: 'صائد التعليمات',
+  consigne_hunter: {
     subtitleAr: 'تفكّك الأفعال الأدائية بدقة',
-    minXp: 300,
-    nextXp: 900,
-    accentHex: '#0d9488',
     badgeClasses:
       'border-teal-300 bg-teal-50 text-teal-900 dark:border-teal-500/40 dark:bg-teal-500/15 dark:text-teal-200',
   },
-  {
-    id: 'doc_expert',
-    level: 3,
-    titleAr: 'خبير الوثائق',
+  doc_expert: {
     subtitleAr: 'استغلال المنحنيات والربط المنطقي',
-    minXp: 900,
-    nextXp: 2000,
-    accentHex: '#d97706',
     badgeClasses:
       'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200',
   },
-  {
-    id: 'project_20',
-    level: 4,
-    titleAr: 'مشروع 20/20',
+  project_20: {
     subtitleAr: 'جاهز للعلامة الكاملة في البكالوريا',
-    minXp: 2000,
-    nextXp: null,
-    accentHex: '#7c3aed',
     badgeClasses:
       'border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-500/40 dark:bg-violet-500/15 dark:text-violet-200',
   },
-];
+  excellence: {
+    subtitleAr: 'قمّة الإتقان — مستوى ممتاز',
+    badgeClasses:
+      'border-yellow-300 bg-yellow-50 text-yellow-900 dark:border-yellow-500/40 dark:bg-yellow-500/15 dark:text-yellow-200',
+  },
+};
+
+export const BAC_RANKS: readonly BacRankMeta[] = STUDENT_LEVEL_TIERS.map(
+  (tier, index) => {
+    const id = BAC_RANK_IDS[index];
+    const flavor = BAC_RANK_FLAVOR[id];
+    const nextTier = STUDENT_LEVEL_TIERS[index + 1];
+    return {
+      id,
+      level: tier.level,
+      titleAr: tier.labelAr,
+      subtitleAr: flavor.subtitleAr,
+      minXp: tier.minXp,
+      nextXp: nextTier ? nextTier.minXp : null,
+      accentHex: tier.color,
+      badgeClasses: flavor.badgeClasses,
+    };
+  },
+);
 
 export interface MysteryChestReward {
   id: string;

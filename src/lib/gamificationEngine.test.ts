@@ -32,26 +32,40 @@ import { createInitialCurriculumProgress } from './curriculumEngine';
 import { createInitialUserState } from './methodoEngine';
 import { CAHIER_FLASHCARDS } from './cahierCorpus';
 
-test('BAC ranks follow exact 4-tier progression and detect rank-up cleanly', () => {
+test('BAC ranks follow the unified 5-tier STUDENT_LEVEL_TIERS progression and detect rank-up cleanly', () => {
+  // VAGUE 4 (v4-2 · UX-02) : les rangs BAC sont DÉRIVÉS de STUDENT_LEVEL_TIERS.
   assert.deepEqual(
     BAC_RANKS.map((r) => r.titleAr),
-    ['مبتدئ', 'صائد التعليمات', 'خبير الوثائق', 'مشروع 20/20'],
+    ['مبتدئ', 'مقبول', 'جيّد', 'جيّد جداً', 'ممتاز'],
+  );
+  assert.deepEqual(
+    BAC_RANKS.map((r) => r.minXp),
+    [0, 200, 600, 1200, 2200],
   );
 
   assert.equal(getRankForXp(0).currentRank.titleAr, 'مبتدئ');
-  assert.equal(getRankForXp(299).currentRank.titleAr, 'مبتدئ');
-  assert.equal(getRankForXp(300).currentRank.titleAr, 'صائد التعليمات');
-  assert.equal(getRankForXp(900).currentRank.titleAr, 'خبير الوثائق');
-  assert.equal(getRankForXp(2000).currentRank.titleAr, 'مشروع 20/20');
+  assert.equal(getRankForXp(199).currentRank.titleAr, 'مبتدئ');
+  assert.equal(getRankForXp(200).currentRank.titleAr, 'مقبول');
+  assert.equal(getRankForXp(599).currentRank.titleAr, 'مقبول');
+  assert.equal(getRankForXp(600).currentRank.titleAr, 'جيّد');
+  assert.equal(getRankForXp(1199).currentRank.titleAr, 'جيّد');
+  assert.equal(getRankForXp(1200).currentRank.titleAr, 'جيّد جداً');
+  assert.equal(getRankForXp(2199).currentRank.titleAr, 'جيّد جداً');
+  assert.equal(getRankForXp(2200).currentRank.titleAr, 'ممتاز');
+  assert.equal(getRankForXp(99999).currentRank.titleAr, 'ممتاز');
+  assert.equal(getRankForXp(99999).nextRank, null);
 
   const base = createInitialGamificationState(new Date('2026-11-25T10:00:00'));
-  const res1 = awardXp(base, 260, { now: new Date('2026-11-25T10:00:00') });
+  // 150 XP : toujours sous le seuil du 2e palier (200 XP) => aucun rang-up.
+  const res1 = awardXp(base, 150, { now: new Date('2026-11-25T10:00:00') });
   assert.equal(res1.rankedUpTo, null);
+  assert.equal(res1.nextState.totalXp, 150);
 
-  const res2 = awardXp(res1.nextState, 60, { now: new Date('2026-11-25T10:05:00') });
-  assert.equal(res2.rankedUpTo?.titleAr, 'صائد التعليمات');
-  assert.equal(res2.nextState.totalXp, 320);
-  assert.equal(res2.nextState.weeklyXp, 320);
+  // +100 XP => 250 XP, le seuil des 200 XP est franchi => rang-up vers «مقبول».
+  const res2 = awardXp(res1.nextState, 100, { now: new Date('2026-11-25T10:05:00') });
+  assert.equal(res2.rankedUpTo?.titleAr, 'مقبول');
+  assert.equal(res2.nextState.totalXp, 250);
+  assert.equal(res2.nextState.weeklyXp, 250);
 });
 
 test('QCM combo engine awards x3 and x5 milestones with scaled XP', () => {

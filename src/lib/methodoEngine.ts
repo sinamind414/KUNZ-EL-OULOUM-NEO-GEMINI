@@ -405,6 +405,47 @@ export function getNextDayToPlay(state: UserMethodoState): RoadmapDay {
   return next ?? ROADMAP_DAYS[ROADMAP_DAYS.length - 1];
 }
 
+/**
+ * VAGUE 4 (v4-1) — Sépare l'XP d'assiduité (effort) de la maîtrise démontrée.
+ *
+ * Un exercice totalement raté (`accuracy === 0`, aucune bonne réponse) ne doit
+ * JAMAIS faire monter le score de maîtrise d'une compétence : le gain de
+ * maîtrise retourné est strictement `0` (aucun plancher artificiel positif).
+ *
+ * L'assiduité (jour validé, série, XP d'effort) reste, elle, à la couche
+ * gamification et n'est PAS affectée par cette règle : l'élève continue de
+ * gagner sa récompense d'assiduité même en cas d'échec.
+ *
+ * Dès que l'élève obtient un score RÉELLEMENT positif, la progression normale
+ * est intégralement conservée (formule d'origine inchangée pour `accuracy > 0`).
+ *
+ * @param accuracy  Taux de réussite brut de l'exercice (0..1).
+ * @param baseGain  Gain de maîtrise théorique calculé pour ce taux.
+ * @returns Le gain de maîtrise effectivement crédité (0 si `accuracy === 0`).
+ */
+export function computeMasteryGain(accuracy: number, baseGain: number): number {
+  const clamped = Math.max(0, Math.min(1, accuracy));
+  if (clamped <= 0) return 0;
+  return baseGain;
+}
+
+/**
+ * VAGUE 4 (v4-2) — `true` dès que l'élève a enregistré au moins une activité
+ * RÉELLE (jour validé, entraînement ciblé, ou ouverture de session).
+ *
+ * Tant que ce signal est `false`, l'interface doit afficher un ÉTAT VIERGE
+ * (aucun pourcentage fictif, aucune note BAC estimée inventée) et inviter
+ * l'élève à lancer son premier exercice.
+ */
+export function hasRecordedSession(state: UserMethodoState): boolean {
+  return (
+    state.total_active_days > 0 ||
+    state.completed_days.length > 0 ||
+    state.last_active_date !== null ||
+    state.radar_history.some((entry) => entry.kind !== 'baseline')
+  );
+}
+
 export function recordDayCompletion(
   state: UserMethodoState,
   dayNumber: number,
@@ -435,7 +476,11 @@ export function recordDayCompletion(
 
     for (const cid of targetIds) {
       const prev = radar_scores[cid] ?? 30;
-      const gain = Math.round(14 + clamped * 20) + checkpointBonus;
+      // VAGUE 4 (v4-1) : l'effort reste récompensé (jour validé, série, XP),
+      // mais la MAÎTRISE ne monte que si l'élève a obtenu au moins une bonne
+      // réponse. À `accuracy === 0`, le gain crédité est strictement `0`.
+      const theoreticalGain = Math.round(14 + clamped * 20) + checkpointBonus;
+      const gain = computeMasteryGain(clamped, theoreticalGain);
       radar_scores[cid] = Math.min(100, prev + gain);
     }
   }
@@ -509,7 +554,9 @@ export function recordTargetedRadarBoost(
   durationSec?: number,
 ): UserMethodoState {
   const clamped = Math.max(0, Math.min(1, accuracy));
-  const gain = Math.round(12 + clamped * 18);
+  // VAGUE 4 (v4-1) : à `accuracy === 0`, le gain de maîtrise est strictement `0`.
+  const theoreticalGain = Math.round(12 + clamped * 18);
+  const gain = computeMasteryGain(clamped, theoreticalGain);
   const nextScore = Math.min(100, (state.radar_scores[checklistId] ?? 30) + gain);
   const radar_scores: Record<ChecklistId, number> = {
     ...state.radar_scores,

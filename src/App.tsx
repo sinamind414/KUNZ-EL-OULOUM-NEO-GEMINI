@@ -813,7 +813,13 @@ function KunzAppShell() {
                   }
                   onOpenWeakGradeDiagnostic={() => setWeakGradeModalOpen(true)}
                   onOpenSeasonalSprint={handleOpenSeasonalSprint}
-                  onSetManualCurrentDay={learning.handleSetManualCurrentDay}
+                  // VAGUE 4 (v4-2 · UX-01) : le panneau admin caché (raccourci
+                  // Alt+Shift+D et 5 taps sur le titre) n'existe QUE en mode DEV.
+                  // En production, la prop est `undefined` => tous les déclencheurs
+                  // sont inertes et le panneau n'est jamais rendu.
+                  onSetManualCurrentDay={
+                    import.meta.env.DEV ? learning.handleSetManualCurrentDay : undefined
+                  }
                 />
               )}
             </Suspense>
