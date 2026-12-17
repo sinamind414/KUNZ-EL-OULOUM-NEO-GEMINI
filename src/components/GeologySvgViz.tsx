@@ -4,15 +4,10 @@
 // and Geological Structures — Ridges, Subduction Metamorphism & Ophiolites (d3-struct).
 
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Download, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, Download } from 'lucide-react';
 import type { GeologyChapterId } from '../data/nationalProgramData';
-import {
-  formatZoomPercent,
-  stepVizZoom,
-  VIZ_ZOOM_MAX,
-  VIZ_ZOOM_MIN,
-} from '../lib/scientificVizEngine';
 import { CaptainAvatar } from './CaptainCoach';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 interface GeologySvgVizProps {
   chapterId: GeologyChapterId;
@@ -144,14 +139,12 @@ const GEOLOGY_PLATES: Record<GeologyChapterId, GeologyPlateMeta> = {
 
 export function GeologySvgViz({ chapterId }: GeologySvgVizProps) {
   const plate = GEOLOGY_PLATES[chapterId];
-  const [zoomScale, setZoomScale] = useState<number>(VIZ_ZOOM_MIN);
   const [activeHotspotId, setActiveHotspotId] = useState<string>(plate.hotspots[0].id);
   const [downloadedNotice, setDownloadedNotice] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     setActiveHotspotId(GEOLOGY_PLATES[chapterId].hotspots[0].id);
-    setZoomScale(VIZ_ZOOM_MIN);
   }, [chapterId]);
 
   const activeHotspot =
@@ -200,44 +193,6 @@ export function GeologySvgViz({ chapterId }: GeologySvgVizProps) {
             <span>{plate.pageRef}</span>
           </span>
 
-          <div
-            role="group"
-            aria-label="التحكم في تكبير الرسم الجيولوجي"
-            className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900"
-          >
-            <button
-              type="button"
-              onClick={() => setZoomScale((z) => stepVizZoom(z, 'out'))}
-              disabled={zoomScale <= VIZ_ZOOM_MIN}
-              aria-label="تصغير المخطط الجيولوجي"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            <span className="min-w-[40px] text-center text-[11px] font-extrabold text-stone-800 tabular-nums dark:text-slate-200">
-              {formatZoomPercent(zoomScale)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setZoomScale((z) => stepVizZoom(z, 'in'))}
-              disabled={zoomScale >= VIZ_ZOOM_MAX}
-              aria-label="تكبير المخطط الجيولوجي"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-            {zoomScale > VIZ_ZOOM_MIN && (
-              <button
-                type="button"
-                onClick={() => setZoomScale((z) => stepVizZoom(z, 'reset'))}
-                aria-label="إعادة ضبط التكبير"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
           <button
             type="button"
             onClick={handleDownloadSvg}
@@ -250,37 +205,39 @@ export function GeologySvgViz({ chapterId }: GeologySvgVizProps) {
         </div>
       </div>
 
-      {/* Responsive SVG Canvas */}
-      <div className="mt-3 overflow-x-auto rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-        <div
-          className="mx-auto transition-[width] duration-200"
-          style={{
-            width: `${Math.round(zoomScale * 100)}%`,
-            minWidth: zoomScale > VIZ_ZOOM_MIN ? '640px' : '100%',
-          }}
+      {/* Responsive SVG Canvas + unified 1x -> 5x zoom lightbox */}
+      <div className="mt-3 rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+        <ZoomableVisualFrame
+          labelAr={plate.titleAr}
+          subtitleAr={plate.pageRef}
+          testId="geology-svg-zoom"
+          clickToZoom={false}
+          className="w-full"
         >
-          {chapterId === 'd3-plates' && (
-            <PlatesTectonicsSvg
-              svgRef={svgRef}
-              activeId={activeHotspot.id}
-              onSelect={setActiveHotspotId}
-            />
-          )}
-          {chapterId === 'd3-earth' && (
-            <EarthSeismicWavesSvg
-              svgRef={svgRef}
-              activeId={activeHotspot.id}
-              onSelect={setActiveHotspotId}
-            />
-          )}
-          {chapterId === 'd3-struct' && (
-            <SubductionOphioliteSvg
-              svgRef={svgRef}
-              activeId={activeHotspot.id}
-              onSelect={setActiveHotspotId}
-            />
-          )}
-        </div>
+          <div className="w-full">
+            {chapterId === 'd3-plates' && (
+              <PlatesTectonicsSvg
+                svgRef={svgRef}
+                activeId={activeHotspot.id}
+                onSelect={setActiveHotspotId}
+              />
+            )}
+            {chapterId === 'd3-earth' && (
+              <EarthSeismicWavesSvg
+                svgRef={svgRef}
+                activeId={activeHotspot.id}
+                onSelect={setActiveHotspotId}
+              />
+            )}
+            {chapterId === 'd3-struct' && (
+              <SubductionOphioliteSvg
+                svgRef={svgRef}
+                activeId={activeHotspot.id}
+                onSelect={setActiveHotspotId}
+              />
+            )}
+          </div>
+        </ZoomableVisualFrame>
       </div>
 
       {/* Interactive Hotspot Chips + Live Readout */}

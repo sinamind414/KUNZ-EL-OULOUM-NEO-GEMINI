@@ -37,6 +37,7 @@ import {
 } from './Domain2And3DrillsCard';
 import { ExpressRescueCard } from './ExpressRescueCard';
 import { BacIdeasAndKeywordsCard } from './BacIdeasAndKeywordsCard';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 /* ============================================================================
  * P2: 2AS PREREQUISITE FLASH DIAGNOSTIC BANNER (Top of Lessons Step 1: 1. افهم)
@@ -632,7 +633,13 @@ function PrecisionMicroQuizCard({
         </div>
 
         <div className="flex flex-col items-center justify-center">
-          <PrecisionMicroQuizVisual kind={q.visualKind} />
+          <ZoomableVisualFrame
+            labelAr={q.titleAr}
+            testId="unit-painpoint-zoom"
+            className="w-full"
+          >
+            <PrecisionMicroQuizVisual kind={q.visualKind} />
+          </ZoomableVisualFrame>
         </div>
 
         <div className="space-y-2.5">

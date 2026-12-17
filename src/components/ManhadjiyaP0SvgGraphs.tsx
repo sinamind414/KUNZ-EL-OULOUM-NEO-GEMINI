@@ -4,10 +4,13 @@
 // of the Manhadjiya P0 exercises (zero generic placeholders, full RTL Arabic & dark mode).
 
 import type { P0CustomGraphId } from '../lib/manhadjiyaP0Visuals';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 interface ManhadjiyaP0SvgGraphsProps {
   graphId: P0CustomGraphId;
   titleAr?: string;
+  /** Set to false when the parent already provides its own zoom lightbox. */
+  zoomable?: boolean;
 }
 
 const FONT = '"Noto Kufi Arabic", "Work Sans", system-ui, sans-serif';
@@ -15,8 +18,9 @@ const FONT = '"Noto Kufi Arabic", "Work Sans", system-ui, sans-serif';
 export function ManhadjiyaP0SvgGraphs({
   graphId,
   titleAr,
+  zoomable = true,
 }: ManhadjiyaP0SvgGraphsProps) {
-  return (
+  const svg = (
     <svg
       direction="ltr"
       viewBox="0 0 640 245"
@@ -51,6 +55,18 @@ export function ManhadjiyaP0SvgGraphs({
 
       {renderP0Body(graphId)}
     </svg>
+  );
+
+  if (!zoomable) return svg;
+
+  return (
+    <ZoomableVisualFrame
+      labelAr={titleAr ?? 'وثيقة علمية'}
+      testId="manhadjiya-p0-svg-graph"
+      className="w-full"
+    >
+      {svg}
+    </ZoomableVisualFrame>
   );
 }
 

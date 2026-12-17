@@ -12,7 +12,6 @@ import {
   Maximize2,
   Network,
   RotateCcw,
-  X,
 } from 'lucide-react';
 import type { UnitId } from '../lib/curriculumEngine';
 import {
@@ -20,6 +19,7 @@ import {
   getUnitScientificVisual,
 } from '../data/scientificVisualsData';
 import { ScientificViz } from './ScientificViz';
+import { ScientificZoomLightbox, type ZoomSource } from './ScientificZoomLightbox';
 import { CaptainAvatar } from './CaptainCoach';
 
 interface ScientificVisualStudioProps {
@@ -64,16 +64,6 @@ export function ScientificVisualStudio({
     setRevealedIds([]);
     setIsZoomOpen(false);
   }, [unitId, initialGraphSubMode, initialSchemaSubMode]);
-
-  // Close zoom lightbox on Escape
-  useEffect(() => {
-    if (!isZoomOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsZoomOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isZoomOpen]);
 
   const activeSubOption =
     activeTab === 'graph'
@@ -367,50 +357,20 @@ export function ScientificVisualStudio({
         </div>
       </div>
 
-      {/* Accessible Fullscreen Zoom Lightbox Modal */}
-      {isZoomOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`تكبير: ${currentTitle}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-3 backdrop-blur-xs sm:p-6"
-          onClick={() => setIsZoomOpen(false)}
-        >
-          <div
-            className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl sm:p-5 dark:border-slate-700 dark:bg-slate-900"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between gap-3 border-b border-stone-200 pb-3 dark:border-slate-800">
-              <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-stone-950 sm:text-base dark:text-white">
-                  {currentTitle}
-                </h4>
-                <p className="text-xs font-medium text-stone-500 dark:text-slate-400">
-                  {currentPageRef}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsZoomOpen(false)}
-                aria-label="إغلاق نافذة التكبير"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <ScientificViz
-              unitId={unitId}
-              mode={activeTab}
-              subMode={activeTab === 'graph' ? graphSubMode : schemaSubMode}
-              hideLabels={hideLabels}
-              revealedIds={revealedIds}
-              onRevealId={handleRevealId}
-              compact
-            />
-          </div>
-        </div>
-      )}
+      {/* Unified Fullscreen Zoom Lightbox (1x -> 5x, pan / pinch / rotate) */}
+      <ScientificZoomLightbox
+        open={isZoomOpen}
+        onClose={() => setIsZoomOpen(false)}
+        titleAr={currentTitle}
+        subtitleAr={currentPageRef}
+        captionAr={currentTakeaway}
+        source={
+          activeSvgRef.current
+            ? ({ kind: 'svg', node: activeSvgRef.current } satisfies ZoomSource)
+            : null
+        }
+        testId="scientific-studio-lightbox"
+      />
     </div>
   );
 }

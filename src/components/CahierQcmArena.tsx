@@ -37,6 +37,7 @@ import { getTaalamItemPlate } from '../lib/drillVisuals';
 import { CaptainAvatar, CaptainSpeech } from './CaptainCoach';
 import BoutonMorchid from './BoutonMorchid';
 import { CompactPlateStrip } from './PlateLightbox';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 import { MORAFIK_BONUS_QUIZ, SILVER_BONUS_QUIZ } from '../data/silverSeriesEnrichment';
 import { unlockCaptainAudioGesture, useArabicVoiceOver } from '../lib/arabicTts';
 import { playRevisionAlertSound } from '../lib/revisionAlertSound';
@@ -649,22 +650,29 @@ export function CahierQcmArena({
             {current.diagramUrl && !brokenDiagramIds[current.id] ? (
               <figure
                 data-testid="qcm-diagram-figure"
-                className="overflow-hidden rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950"
+                className="rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950"
               >
-                <img
-                  src={current.diagramUrl}
-                  alt={`شكل علمي توضيحي لسؤال ${current.notion}: ${current.question}`}
-                  loading="lazy"
-                  decoding="async"
-                  data-testid="qcm-diagram-img"
-                  onError={() =>
-                    setBrokenDiagramIds((prev) => ({
-                      ...prev,
-                      [current.id]: true,
-                    }))
-                  }
-                  className="mx-auto max-h-[320px] w-auto max-w-full rounded-lg object-contain"
-                />
+                <ZoomableVisualFrame
+                  labelAr={`الوثيقة العلمية · ${current.notion}`}
+                  captionAr={current.notion}
+                  testId="qcm-diagram-zoom"
+                  className="w-full"
+                >
+                  <img
+                    src={current.diagramUrl}
+                    alt={`شكل علمي توضيحي لسؤال ${current.notion}: ${current.question}`}
+                    loading="lazy"
+                    decoding="async"
+                    data-testid="qcm-diagram-img"
+                    onError={() =>
+                      setBrokenDiagramIds((prev) => ({
+                        ...prev,
+                        [current.id]: true,
+                      }))
+                    }
+                    className="mx-auto max-h-[320px] w-auto max-w-full rounded-lg object-contain"
+                  />
+                </ZoomableVisualFrame>
                 <figcaption className="mt-1.5 text-center text-[11px] font-bold text-stone-500 dark:text-slate-400">
                   الوثيقة العلمية المرافقة · {current.notion}
                 </figcaption>

@@ -1,18 +1,18 @@
 // src/components/PlateLightbox.tsx
 // Reusable compact scientific plate card + accessible fullscreen HD Lightbox modal
 // used across Lessons (VisualAide), Manhadjiya, and Taalam views.
+// The modal delegates to the unified ScientificZoomLightbox (1x -> 5x, pan/pinch/rotate).
 
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
   Maximize2,
-  X,
 } from 'lucide-react';
 import type { PlateImageSpec } from '../lib/drillVisuals';
+import { ScientificZoomLightbox } from './ScientificZoomLightbox';
 
 interface PlateLightboxModalProps {
   plates: PlateImageSpec[];
@@ -36,101 +36,38 @@ export function PlateLightboxModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      } else if (plates.length > 1 && e.key === 'ArrowLeft') {
+      if (plates.length <= 1) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
         setIdx((i) => (i + 1) % plates.length);
-      } else if (plates.length > 1 && e.key === 'ArrowRight') {
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
         setIdx((i) => (i - 1 + plates.length) % plates.length);
       }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, plates.length, onClose]);
+  }, [open, plates.length]);
 
   if (!open || plates.length === 0) return null;
 
-  const safeIdx = idx % plates.length;
+  const safeIdx = ((idx % plates.length) + plates.length) % plates.length;
   const plate = plates[safeIdx];
 
-  const modalContent = (
-    <div
-      dir="rtl"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`معاينة مكبّرة: ${plate.titleAr}`}
-      data-testid="plate-lightbox-modal"
-      onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-stone-950/85 p-3 backdrop-blur-xs sm:p-6"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-stone-200 pb-2.5 dark:border-slate-800">
-          <div className="min-w-0">
-            <h4 className="text-sm font-extrabold text-stone-950 sm:text-base dark:text-white">
-              {plate.titleAr}
-            </h4>
-            <p className="text-xs font-bold text-teal-700 dark:text-teal-300">
-              {plate.pageRef}
-              {plates.length > 1 ? ` · وثيقة ${safeIdx + 1} من ${plates.length}` : ''}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {plates.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIdx((i) => (i - 1 + plates.length) % plates.length)}
-                  aria-label="الوثيقة السابقة"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIdx((i) => (i + 1) % plates.length)}
-                  aria-label="الوثيقة التالية"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              data-testid="plate-lightbox-close"
-              onClick={onClose}
-              aria-label="إغلاق المعاينة المكبرة"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800">
-          <img
-            src={plate.url}
-            alt={plate.altAr}
-            referrerPolicy="no-referrer"
-            className="w-full h-auto object-contain rounded-xl bg-white"
-          />
-        </div>
-
-        <p className="mt-3 rounded-xl bg-stone-50 p-3 text-xs font-bold leading-relaxed text-stone-800 dark:bg-slate-800 dark:text-slate-200">
-          {plate.captionAr}
-        </p>
-      </div>
-    </div>
+  return (
+    <ScientificZoomLightbox
+      open={open}
+      onClose={onClose}
+      titleAr={plate.titleAr}
+      subtitleAr={plate.pageRef}
+      captionAr={plate.captionAr}
+      source={{ kind: 'image', src: plate.url, alt: plate.altAr }}
+      testId="plate-lightbox-modal"
+      onPrev={plates.length > 1 ? () => setIdx((i) => (i - 1 + plates.length) % plates.length) : undefined}
+      onNext={plates.length > 1 ? () => setIdx((i) => (i + 1) % plates.length) : undefined}
+      navLabel={plates.length > 1 ? `${safeIdx + 1}/${plates.length}` : undefined}
+    />
   );
-
-  return typeof document !== 'undefined'
-    ? createPortal(modalContent, document.body)
-    : modalContent;
 }
 
 interface CompactPlateStripProps {
@@ -241,10 +178,11 @@ export function CompactPlateStrip({
               type="button"
               data-testid={`${testId}-zoom-btn`}
               onClick={() => setZoomOpen(true)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-teal-800 hover:bg-teal-50 dark:hover:bg-teal-500/20 dark:border-teal-500/40 dark:bg-slate-900 dark:text-teal-300"
+              aria-label={`تكبير الوثيقة: ${current.titleAr}`}
+              className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md border border-teal-200 bg-white px-2 py-0.5 text-[10px] font-extrabold text-teal-800 hover:bg-teal-50 dark:hover:bg-teal-500/20 dark:border-teal-500/40 dark:bg-slate-900 dark:text-teal-300"
             >
-              <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
-              <span>تكبير الوثيقة</span>
+              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>تكبير</span>
             </button>
           </div>
         </div>

@@ -3,16 +3,19 @@
 // All axes, units, experimental zones, and Arabic callouts use RTL-safe centered bounding pills.
 
 import type { DrillGraphId } from '../lib/drillVisuals';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 interface DrillSvgGraphsProps {
   graphId: DrillGraphId;
   titleAr?: string;
+  /** Set to false when the parent already provides its own zoom lightbox. */
+  zoomable?: boolean;
 }
 
 const FONT = '"Noto Kufi Arabic", "Work Sans", system-ui, sans-serif';
 
-export function DrillSvgGraphs({ graphId, titleAr }: DrillSvgGraphsProps) {
-  return (
+export function DrillSvgGraphs({ graphId, titleAr, zoomable = true }: DrillSvgGraphsProps) {
+  const svg = (
     <svg
       direction="ltr"
       viewBox="0 0 640 245"
@@ -47,6 +50,18 @@ export function DrillSvgGraphs({ graphId, titleAr }: DrillSvgGraphsProps) {
 
       {renderGraphBody(graphId)}
     </svg>
+  );
+
+  if (!zoomable) return svg;
+
+  return (
+    <ZoomableVisualFrame
+      labelAr={titleAr ?? 'منحنى علمي'}
+      testId="drill-svg-graph"
+      className="w-full"
+    >
+      {svg}
+    </ZoomableVisualFrame>
   );
 }
 

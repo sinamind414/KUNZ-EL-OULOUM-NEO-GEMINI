@@ -3,7 +3,7 @@
 // يجمع بين: (1) الوثائق والرسوم والمنحنيات مرتّبة بدقة حسب أنشطة الكتاب (ن1..نN + الحصيلة)
 // و (2) مخبر التجارب العلمية بالمنهجية الرسمية (الهدف ← البروتوكول ← الملاحظة ← الاستنتاج + اختبار الفهم).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BookMarked,
@@ -23,7 +23,6 @@ import {
   Maximize2,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import type { ProgramChapterId } from '../data/nationalProgramData';
 import { getTextbookUnit } from '../data/officialTextbookData';
@@ -35,6 +34,11 @@ import {
 import { getVisualAideConcepts } from '../lib/drillVisuals';
 import { useArabicVoiceOver } from '../lib/arabicTts';
 import { DrillSvgGraphs } from './DrillSvgGraphs';
+import {
+  ScientificZoomLightbox,
+  captureZoomSource,
+  type ZoomSource,
+} from './ScientificZoomLightbox';
 import { CaptainAvatar } from './CaptainCoach';
 import BoutonMorchid from './BoutonMorchid';
 
@@ -102,7 +106,9 @@ export function VisualAide({ chapterId }: VisualAideProps) {
     getPreferredStageMode(initialConcept?.id, Boolean(initialConcept?.linkedGraphId)),
   );
   const [zoomOpen, setZoomOpen] = useState(false);
+  const [zoomSource, setZoomSource] = useState<ZoomSource | null>(null);
   const [brokenIds, setBrokenIds] = useState<string[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   // Experiment Lab state
   const [activeExperimentId, setActiveExperimentId] = useState<string>(
@@ -209,6 +215,19 @@ export function VisualAide({ chapterId }: VisualAideProps) {
   const lightboxTitle = showingGraph
     ? (concept.linkedGraphTitleAr ?? activePlate.titleAr)
     : activePlate.titleAr;
+
+  const openZoom = () => {
+    if (showingGraph) {
+      const captured = captureZoomSource(stageRef.current);
+      if (!captured) return;
+      setZoomSource(captured);
+    }
+    setZoomOpen(true);
+  };
+
+  const effectiveZoomSource: ZoomSource | null = showingGraph
+    ? zoomSource
+    : { kind: 'image', src: activePlate.url, alt: activePlate.altAr };
 
   const handleSelectConcept = (conceptId: string) => {
     const target = conceptPool.find((c) => c.id === conceptId);
@@ -443,9 +462,9 @@ export function VisualAide({ chapterId }: VisualAideProps) {
                     <button
                       type="button"
                       data-testid="visual-aide-zoom-btn"
-                      onClick={() => setZoomOpen(true)}
+                      onClick={openZoom}
                       aria-label="تكبير الصورة التوضيحية"
-                      className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-extrabold text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-extrabold text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                     >
                       <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>تكبير</span>
@@ -466,18 +485,22 @@ export function VisualAide({ chapterId }: VisualAideProps) {
                 </div>
               </div>
 
-              <div className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-100 bg-white dark:border-slate-800 dark:bg-slate-950">
+              <div
+                ref={stageRef}
+                className="w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-100 bg-white dark:border-slate-800 dark:bg-slate-950"
+              >
                 {showingGraph && concept.linkedGraphId ? (
                   <div className="w-full min-w-0 max-w-full overflow-hidden p-1.5">
                     <DrillSvgGraphs
                       graphId={concept.linkedGraphId}
                       titleAr={concept.linkedGraphTitleAr ?? activePlate.titleAr}
+                      zoomable={false}
                     />
                   </div>
                 ) : !isBroken ? (
                   <button
                     type="button"
-                    onClick={() => setZoomOpen(true)}
+                    onClick={openZoom}
                     aria-label={`فتح ${activePlate.titleAr} بملء الشاشة`}
                     className="group relative flex w-full cursor-pointer items-center justify-center bg-white p-1.5 text-center dark:bg-slate-900/95"
                   >
@@ -837,119 +860,31 @@ export function VisualAide({ chapterId }: VisualAideProps) {
         </div>
       )}
 
-      {/* Fullscreen Lightbox */}
-      {zoomOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`تكبير: ${lightboxTitle}`}
-          data-testid="visual-aide-lightbox"
-          onClick={() => setZoomOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/80 p-3 sm:p-6"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-          >
-            <div className="mb-3 flex items-center justify-between gap-2 border-b border-stone-200 pb-2.5 dark:border-slate-800">
-              <div className="min-w-0">
-                <h4 className="text-sm font-extrabold text-stone-950 sm:text-base dark:text-white">
-                  {lightboxTitle}
-                </h4>
-                <p className="text-xs font-bold text-teal-700 dark:text-teal-300">
-                  {activeSection?.titleAr} · {activePlate.pageRef}
-                  {conceptPool.length > 1
-                    ? ` · وثيقة ${globalConceptIdx + 1} من ${conceptPool.length}`
-                    : ''}
-                  {conceptPlates.length > 1
-                    ? ` · صورة ${subPlateIdx + 1}/${conceptPlates.length}`
-                    : ''}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                {conceptPool.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        jumpToConceptByGlobalIndex(
-                          (globalConceptIdx - 1 + conceptPool.length) %
-                            conceptPool.length,
-                        )
-                      }
-                      aria-label="الوثيقة السابقة"
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        jumpToConceptByGlobalIndex(
-                          (globalConceptIdx + 1) % conceptPool.length,
-                        )
-                      }
-                      aria-label="الوثيقة التالية"
-                      className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setZoomOpen(false)}
-                  aria-label="إغلاق المعاينة المكبرة"
-                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-stone-300 bg-stone-50 text-stone-800 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {conceptPlates.length > 1 && !showingGraph && (
-              <div className="mb-3 flex flex-wrap items-center gap-1.5">
-                {conceptPlates.map((pl, pIdx) => (
-                  <button
-                    key={pl.id}
-                    type="button"
-                    onClick={() => setSubPlateIdx(pIdx)}
-                    className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-extrabold transition-colors ${
-                      pIdx === subPlateIdx
-                        ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-400 dark:text-slate-950'
-                        : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 dark:hover:bg-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                    }`}
-                  >
-                    {pIdx + 1}. {pl.pageRef}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {showingGraph && concept.linkedGraphId ? (
-              <div className="rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950">
-                <DrillSvgGraphs
-                  graphId={concept.linkedGraphId}
-                  titleAr={concept.linkedGraphTitleAr ?? activePlate.titleAr}
-                />
-              </div>
-            ) : (
-              <div className="rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
-                <img
-                  src={activePlate.url}
-                  alt={lightboxTitle}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto object-contain rounded-xl bg-white"
-                />
-              </div>
-            )}
-
-            <p className="mt-3 rounded-xl bg-stone-50 p-3 text-xs font-bold leading-relaxed text-stone-800 dark:bg-slate-800 dark:text-slate-200">
-              {activePlate.captionAr}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Unified Fullscreen Lightbox (1x -> 5x, pan / pinch / rotate) */}
+      <ScientificZoomLightbox
+        open={zoomOpen}
+        onClose={() => setZoomOpen(false)}
+        titleAr={lightboxTitle}
+        subtitleAr={`${activeSection?.titleAr ?? ''} · ${activePlate.pageRef}${
+          conceptPool.length > 1 ? ` · ${globalConceptIdx + 1}/${conceptPool.length}` : ''
+        }${conceptPlates.length > 1 ? ` · ${subPlateIdx + 1}/${conceptPlates.length}` : ''}`}
+        captionAr={activePlate.captionAr}
+        source={effectiveZoomSource}
+        testId="visual-aide-lightbox"
+        onPrev={
+          conceptPool.length > 1
+            ? () =>
+                jumpToConceptByGlobalIndex(
+                  (globalConceptIdx - 1 + conceptPool.length) % conceptPool.length,
+                )
+            : undefined
+        }
+        onNext={
+          conceptPool.length > 1
+            ? () => jumpToConceptByGlobalIndex((globalConceptIdx + 1) % conceptPool.length)
+            : undefined
+        }
+      />
     </section>
   );
 }

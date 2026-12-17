@@ -7,10 +7,7 @@ import { useEffect, useId, useState, type RefObject } from 'react';
 import {
   ChevronDown,
   Info,
-  RotateCcw,
   Table2,
-  ZoomIn,
-  ZoomOut,
 } from 'lucide-react';
 import type { UnitId } from '../lib/curriculumEngine';
 import {
@@ -18,15 +15,12 @@ import {
   getUnitScientificVisual,
 } from '../data/scientificVisualsData';
 import {
-  VIZ_ZOOM_MAX,
-  VIZ_ZOOM_MIN,
-  formatZoomPercent,
   resolveVizPreset,
-  stepVizZoom,
   type ScientificVizPreset,
 } from '../lib/scientificVizEngine';
 import { ScientificSvgGraphs } from './ScientificSvgGraphs';
 import { ScientificSvgSchemas } from './ScientificSvgSchemas';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 export type ScientificVizMode = 'schema' | 'graph';
 
@@ -64,15 +58,13 @@ export function ScientificViz({
   const points = getGraphInteractivePoints(resolved.unitId, resolved.subMode);
   const [selectedPointId, setSelectedPointId] = useState<string>(points[0]?.id ?? '');
   const [selectedSchemaStepId, setSelectedSchemaStepId] = useState<number>(1);
-  const [zoomScale, setZoomScale] = useState<number>(VIZ_ZOOM_MIN);
   const [showAccessibleTable, setShowAccessibleTable] = useState(false);
 
-  // Reset interactive inspection & zoom cleanly when unit, mode, or sub-mode changes
+  // Reset interactive inspection cleanly when unit, mode, or sub-mode changes
   useEffect(() => {
     const nextPoints = getGraphInteractivePoints(resolved.unitId, resolved.subMode);
     setSelectedPointId(nextPoints[0]?.id ?? '');
     setSelectedSchemaStepId(1);
-    setZoomScale(VIZ_ZOOM_MIN);
     setShowAccessibleTable(false);
   }, [resolved.unitId, resolved.mode, resolved.subMode]);
 
@@ -121,65 +113,14 @@ export function ScientificViz({
         data-testid="scientific-visual-stage"
         className="w-full overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-950"
       >
-        {/* Inline Scalable SVG Zoom Controls Bar */}
-        {!compact && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 bg-stone-50/70 px-2.5 py-1.5 dark:border-slate-800/80 dark:bg-slate-900/60">
-            <span className="text-[11px] font-bold text-stone-600 dark:text-slate-400">
-              {resolved.mode === 'graph'
-                ? 'منحنى تفاعلي متجهي (SVG)'
-                : 'مخطط بيولوجي تفاعلي (SVG)'}
-            </span>
-            <div
-              role="group"
-              aria-label="التحكم في مقياس الرسم المتجهي"
-              className="inline-flex items-center gap-1"
-            >
-              <button
-                type="button"
-                aria-label="تصغير الرسم"
-                disabled={zoomScale <= VIZ_ZOOM_MIN}
-                onClick={() => setZoomScale((z) => stepVizZoom(z, 'out'))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <span
-                data-testid="scientific-viz-zoom-level"
-                dir="ltr"
-                className="min-w-[44px] text-center text-[11px] font-extrabold text-stone-700 tabular-nums dark:text-slate-300"
-              >
-                {formatZoomPercent(zoomScale)}
-              </span>
-              <button
-                type="button"
-                aria-label="تكبير الرسم"
-                disabled={zoomScale >= VIZ_ZOOM_MAX}
-                onClick={() => setZoomScale((z) => stepVizZoom(z, 'in'))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              {zoomScale > VIZ_ZOOM_MIN && (
-                <button
-                  type="button"
-                  aria-label="إعادة المقياس إلى 100%"
-                  onClick={() => setZoomScale(stepVizZoom(zoomScale, 'reset'))}
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2 text-[10.5px] font-extrabold text-stone-700 transition-colors hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span dir="ltr">100%</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Vector-sharp scalable canvas (scrolls cleanly inside container when zoomed > 100%) */}
-        <div className="w-full overflow-x-auto p-1.5 sm:p-2.5">
-          <div
-            className="mx-auto transition-[width] duration-150 ease-out"
-            style={{ width: `${Math.round(zoomScale * 100)}%` }}
-          >
+        <ZoomableVisualFrame
+          labelAr={titleAr}
+          captionAr={descAr}
+          testId="scientific-viz-zoom"
+          clickToZoom={resolved.mode === 'graph'}
+          className="w-full"
+        >
+          <div className="w-full p-1.5 sm:p-2.5">
             {resolved.mode === 'graph' ? (
               <ScientificSvgGraphs
                 unitId={resolved.unitId}
@@ -197,7 +138,7 @@ export function ScientificViz({
               />
             )}
           </div>
-        </div>
+        </ZoomableVisualFrame>
       </div>
 
       {/* Interactive Schema Step Inspector (Schema mode, non-compact, when not masked) */}

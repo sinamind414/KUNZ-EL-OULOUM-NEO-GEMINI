@@ -18,6 +18,7 @@ import {
   OFFICIAL_BAC_38_ATP_BREAKDOWN,
   type DomainPrecisionQuestion,
 } from '../lib/bac4ChannelsDrills';
+import { ZoomableVisualFrame } from './ScientificZoomLightbox';
 
 function DomainSvgDiagram({
   tag,
@@ -256,7 +257,13 @@ function DomainPrecisionQuizShell({
         </div>
 
         <div className="flex flex-col justify-center">
-          <DomainSvgDiagram tag={q.visualTag} />
+          <ZoomableVisualFrame
+            labelAr={q.titleAr}
+            testId="domain-drill-zoom"
+            className="w-full"
+          >
+            <DomainSvgDiagram tag={q.visualTag} />
+          </ZoomableVisualFrame>
         </div>
 
         <div className="space-y-2.5">
