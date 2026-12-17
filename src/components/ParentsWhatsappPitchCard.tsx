@@ -93,7 +93,7 @@ export function ParentsWhatsappPitchCard({
           target="_blank"
           rel="noopener noreferrer"
           data-testid="parents-whatsapp-send-link"
-          className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-emerald-700 sm:flex-none dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+          className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-emerald-700 sm:flex-none dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
         >
           <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>أرسل للأولياء عبر WhatsApp ({priceLabel})</span>
@@ -103,7 +103,7 @@ export function ParentsWhatsappPitchCard({
           type="button"
           data-testid="parents-whatsapp-copy-btn"
           onClick={() => void handleCopyMessage()}
-          className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-extrabold text-emerald-900 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-slate-800"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-extrabold text-emerald-900 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-slate-800"
         >
           {copied ? (
             <>
@@ -123,7 +123,7 @@ export function ParentsWhatsappPitchCard({
           aria-expanded={previewOpen}
           data-testid="parents-whatsapp-preview-toggle"
           onClick={() => setPreviewOpen((v) => !v)}
-          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold text-emerald-800 hover:underline dark:text-emerald-300"
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold text-emerald-800 hover:underline dark:text-emerald-300"
         >
           <span>معاينة النص</span>
           <ChevronDown

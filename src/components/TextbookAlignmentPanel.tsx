@@ -5,7 +5,7 @@
 // - Full-Book mode (inside ManhadjiyaExercisesPanel): Filterable catalog of all official textbook
 //   exercises & integration situations across all 11 units with Active-Recall keyword checking & persistence.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookMarked,
@@ -38,6 +38,7 @@ import {
   toggleSolvedTextbookExercise,
   type TextbookExercise,
 } from '../data/officialTextbookData';
+import { MobileStickyPicker } from './MobileStickyPicker';
 import { evaluateMethodologyRecall } from '../lib/cahierCorpus';
 import { useArabicVoiceOver } from '../lib/arabicTts';
 import BoutonMorchid from './BoutonMorchid';
@@ -107,6 +108,15 @@ export function TextbookAlignmentPanel({
   );
 
   const tts = useArabicVoiceOver();
+
+  // Mobile (< 1024px): the desktop catalog rails are hidden and a
+  // `MobileStickyPicker` sits above the exercise workspace.
+  const exerciseWorkspaceRef = useRef<HTMLDivElement | null>(null);
+  const scrollToExerciseWorkspace = () => {
+    const top = exerciseWorkspaceRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
 
   const visibleUnitFilterPills = useMemo(() => {
     if (!phaseScope) return UNIT_FILTER_PILLS;
@@ -202,6 +212,11 @@ export function TextbookAlignmentPanel({
     setSelectedExerciseId(exId);
     setDraft('');
     setRevealed(false);
+  };
+
+  const handleSelectExerciseFromPicker = (exId: string) => {
+    handleSelectExercise(exId);
+    scrollToExerciseWorkspace();
   };
 
   const handleToggleSolved = (exId: string) => {
@@ -722,16 +737,31 @@ export function TextbookAlignmentPanel({
 
         {/* SUB-TAB 2: UNIT TEXTBOOK EXERCISES */}
         {unitSubTab === 'exercises' && (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-            {/* Exercise selector list */}
-            <div className="min-w-0 space-y-1.5 lg:col-span-4">
-              <div className="flex items-center justify-between text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
-                <span>تمارين الوحدة ({unitSpec.exercisesPagesAr})</span>
-                <span className="tabular-nums text-teal-700 dark:text-teal-400">
-                  {solvedInUnitCount} / {unitSpec.exercises.length} محلول
-                </span>
-              </div>
-              <div className="max-h-[420px] space-y-1.5 overflow-y-auto pl-1">
+          <div className="space-y-3">
+            <MobileStickyPicker
+              items={filteredExercises.map((ex) => ({
+                id: ex.id,
+                shortLabel: ex.titleAr,
+                prefix: `${ex.numLabelAr}.`,
+                searchText: `${ex.contextAr} ${ex.keywordsAr.join(' ')}`,
+              }))}
+              selectedId={activeExercise?.id ?? ''}
+              onSelect={handleSelectExerciseFromPicker}
+              ariaLabel="تمارين الكتاب المدرسي للوحدة"
+              testIdPrefix="textbook-unit"
+              searchPlaceholder="ابحث في تمارين الوحدة..."
+              onNavigateToContent={scrollToExerciseWorkspace}
+            />
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+              {/* Exercise selector list (desktop only; mobile uses the sticky picker) */}
+              <div className="hidden min-w-0 space-y-1.5 lg:col-span-4 lg:block">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
+                  <span>تمارين الوحدة ({unitSpec.exercisesPagesAr})</span>
+                  <span className="tabular-nums text-teal-700 dark:text-teal-400">
+                    {solvedInUnitCount} / {unitSpec.exercises.length} محلول
+                  </span>
+                </div>
+                <div className="max-h-[420px] space-y-1.5 overflow-y-auto pl-1">
                 {filteredExercises.map((ex) => {
                   const isSelected = activeExercise?.id === ex.id;
                   const isSolved = solvedIds.includes(ex.id);
@@ -767,9 +797,10 @@ export function TextbookAlignmentPanel({
               </div>
             </div>
 
-            {/* Active Exercise Workspace */}
-            <div className="min-w-0 lg:col-span-8">
-              {renderExerciseWorkspace(activeExercise)}
+              {/* Active Exercise Workspace */}
+              <div ref={exerciseWorkspaceRef} className="min-w-0 lg:col-span-8">
+                {renderExerciseWorkspace(activeExercise)}
+              </div>
             </div>
           </div>
         )}
@@ -802,7 +833,7 @@ export function TextbookAlignmentPanel({
 
       {/* Filters Row: Unit Pills + Kind Filter + Search */}
       <div className="space-y-2">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
           {visibleUnitFilterPills.map((pill) => {
             const active = unitFilter === pill.id;
             return (
@@ -829,7 +860,7 @@ export function TextbookAlignmentPanel({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="hidden flex-wrap items-center gap-2 lg:flex">
           <div className="relative min-w-[200px] flex-1">
             <Search
               className="pointer-events-none absolute top-1/2 right-3 h-3.5 w-3.5 -translate-y-1/2 text-stone-400"
@@ -875,8 +906,41 @@ export function TextbookAlignmentPanel({
       </div>
 
       {/* Split Catalog + Active Workspace */}
+      <MobileStickyPicker
+        items={filteredExercises.map((ex) => ({
+          id: ex.id,
+          shortLabel: ex.titleAr,
+          prefix: `${ex.unitShortAr} ${ex.numLabelAr}.`,
+          searchText: `${ex.contextAr} ${ex.keywordsAr.join(' ')}`,
+        }))}
+        totalCount={ALL_TEXTBOOK_EXERCISES.length}
+        selectedId={activeExercise?.id ?? ''}
+        onSelect={handleSelectExerciseFromPicker}
+        ariaLabel="تمارين الكتاب المدرسي"
+        testIdPrefix="textbook-book"
+        searchValue={searchQuery}
+        onSearchChange={(value) => {
+          setSearchQuery(value);
+          setDraft('');
+          setRevealed(false);
+        }}
+        searchPlaceholder="ابحث بالعنوان أو المفهوم (مثلاً: CCR5، هيل، موهو...)"
+        filters={[
+          { id: 'all', label: 'الكل' },
+          { id: 'exercise', label: 'أستثمر معارفي' },
+          { id: 'integration', label: 'وضعيات إدماجية' },
+        ]}
+        activeFilter={kindFilter}
+        onFilterChange={(id) => {
+          setKindFilter(id as ExerciseKindFilter);
+          setDraft('');
+          setRevealed(false);
+        }}
+        onNavigateToContent={scrollToExerciseWorkspace}
+      />
+
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-        <div className="min-w-0 space-y-1.5 lg:col-span-4">
+        <div className="hidden min-w-0 space-y-1.5 lg:col-span-4 lg:block">
           <div className="flex items-center justify-between text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
             <span>النتائج المطابقة: {filteredExercises.length}</span>
             <span>اختر تمريناً</span>
@@ -917,7 +981,7 @@ export function TextbookAlignmentPanel({
           </div>
         </div>
 
-        <div className="min-w-0 lg:col-span-8">
+        <div ref={exerciseWorkspaceRef} className="min-w-0 lg:col-span-8">
           {renderExerciseWorkspace(activeExercise)}
         </div>
       </div>

@@ -13,7 +13,7 @@
 // Hygiène : plancher typographique text-xs (12 px) pour l'arabe, cibles
 // tactiles >= 44 px, zéro caractère cyrillique/grec/CJK/latin parasite.
 
-import { Check, Lock, Share2, Zap } from 'lucide-react';
+import { Check, Lock, Settings, Share2, Zap } from 'lucide-react';
 import {
   getStudentLevelInfo,
   STUDENT_LEVEL_TIERS,
@@ -29,6 +29,10 @@ export interface StudentLevelRoadmapCardProps {
   streakDays: number;
   /** VAGUE 4 (v4-2.1) — false = état vierge Jour 1 : aucun chiffre fictif. */
   hasRecordedSession?: boolean;
+  /** Passe 2 — false = KPI « السلسلة » masqué (réglage إخفاء السلسلة اليومية). */
+  streakVisible?: boolean;
+  /** Passe 2 — ouvre le tiroir Paramètres unifié (rendu par TakadoumiView). */
+  onOpenSettings?: () => void;
   onShare?: () => void;
   onTitleTap?: () => void;
 }
@@ -56,6 +60,8 @@ export function StudentLevelRoadmapCard({
   radarDelta = 0,
   streakDays,
   hasRecordedSession = true,
+  streakVisible = true,
+  onOpenSettings,
   onShare,
   onTitleTap,
 }: StudentLevelRoadmapCardProps) {
@@ -99,6 +105,18 @@ export function StudentLevelRoadmapCard({
             <Zap className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-hidden="true" />
             <span>{info.currentXp} XP</span>
           </span>
+
+          {onOpenSettings && (
+            <button
+              type="button"
+              data-testid="takadoumi-open-settings-btn"
+              onClick={onOpenSettings}
+              aria-label="الإعدادات"
+              className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Settings className="h-4 w-4 text-stone-600 dark:text-slate-300" aria-hidden="true" />
+            </button>
+          )}
 
           {onShare && (
             <button
@@ -244,7 +262,7 @@ export function StudentLevelRoadmapCard({
           </div>
         </div>
       ) : (
-        <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className={`mt-3 grid gap-2 ${streakVisible ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <div className="rounded-xl border border-stone-200/80 bg-stone-50/70 px-2 py-2 text-center dark:border-slate-800 dark:bg-slate-950/50">
             <p className="text-xs font-bold text-stone-500 dark:text-slate-400">
               تقدير الباك
@@ -274,14 +292,16 @@ export function StudentLevelRoadmapCard({
             </p>
           </div>
 
-          <div className="rounded-xl border border-stone-200/80 bg-stone-50/70 px-2 py-2 text-center dark:border-slate-800 dark:bg-slate-950/50">
-            <p className="text-xs font-bold text-stone-500 dark:text-slate-400">
-              السلسلة
-            </p>
-            <p className="mt-0.5 text-base font-black text-orange-600 tabular-nums sm:text-lg dark:text-orange-400">
-              {streakDays} يوم
-            </p>
-          </div>
+          {streakVisible && (
+            <div className="rounded-xl border border-stone-200/80 bg-stone-50/70 px-2 py-2 text-center dark:border-slate-800 dark:bg-slate-950/50">
+              <p className="text-xs font-bold text-stone-500 dark:text-slate-400">
+                السلسلة
+              </p>
+              <p className="mt-0.5 text-base font-black text-orange-600 tabular-nums sm:text-lg dark:text-orange-400">
+                {streakDays} يوم
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

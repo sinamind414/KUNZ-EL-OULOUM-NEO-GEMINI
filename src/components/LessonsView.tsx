@@ -2,7 +2,7 @@
 // Rubrique 1: "الدروس" — Official Algerian 3AS Sciences Expérimentales National SVT Program
 // Organized by the 3 National Domains (3 Trimesters · 107h) with a Gen-Z Zero-Scroll 3-Lens Studio.
 
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -51,6 +51,8 @@ import {
 } from '../data/nationalProgramData';
 import type { LessonGoldTarget } from '../lib/goldSummariesBridge';
 import { CaptainAvatar } from './CaptainCoach';
+import { FontSizeStepper } from './FontSizeStepper';
+import type { FontScaleLevel } from '../lib/fontScaleMode';
 import BoutonMorchid from './BoutonMorchid';
 import { VisualAide } from './VisualAide';
 import { CompactPlateStrip } from './PlateLightbox';
@@ -64,6 +66,7 @@ import { getAnnualProgressionOverview } from '../data/ministryProgressionData';
 import { buildConciseLessonSummary } from '../lib/lessonConciseSummary';
 import { WorkspaceChunkFallback } from './LazyFallbacks';
 import { DnaSpinner } from './DnaSpinner';
+import { MobileStickyPicker } from './MobileStickyPicker';
 
 const ScientificVisualStudio = lazy(() =>
   import('./ScientificVisualStudio').then((m) => ({
@@ -127,6 +130,9 @@ interface LessonsViewProps {
     chapterId: ProgramChapterId,
     rating: UnderstandingRatingValue,
   ) => void;
+  /** Passe 2 — taille de police persistante (أ- / أ+ dans la barre de lecture). */
+  fontScaleLevel?: FontScaleLevel;
+  onStepFontScale?: (delta: 1 | -1) => void;
 }
 
 type StudioLens = 'summary' | 'visuals' | 'treasure';
@@ -175,6 +181,8 @@ export function LessonsView({
   onSubscriptionInvalidated,
   lessonUnderstandingRatings = {},
   onRateLessonUnderstanding,
+  fontScaleLevel,
+  onStepFontScale,
 }: LessonsViewProps) {
   const [activeDomainId, setActiveDomainId] = useState<DomainId>(initialDomainId);
   const [activeChapterId, setActiveChapterId] =
@@ -196,6 +204,7 @@ export function LessonsView({
     'free' | 'checking' | 'authorized' | 'denied' | 'offline'
   >('free');
   const [serverLicenseSeal, setServerLicenseSeal] = useState<string | null>(null);
+  const lessonContentRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setActiveDomainId(initialDomainId);
@@ -368,6 +377,14 @@ export function LessonsView({
     setSelectedTextbookActivityNum(null);
   };
 
+  const handleMobileChapterSelect = (chapterId: string) => {
+    handleSelectChapter(chapterId as ProgramChapterId);
+    window.requestAnimationFrame(() => {
+      const top = lessonContentRef.current?.getBoundingClientRect().top;
+      if (top !== undefined) window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+    });
+  };
+
   const totalReviewedCount = PROGRAM_CHAPTERS.filter((ch) =>
     isChapterReviewed(ch.id),
   ).length;
@@ -385,7 +402,7 @@ export function LessonsView({
       {focusMode ? (
         <div
           data-testid="lessons-focus-bar"
-          className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900"
+          className="hidden items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900 lg:flex"
         >
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 [scrollbar-width:none]">
             {domainChapters.map((ch) => {
@@ -488,7 +505,7 @@ export function LessonsView({
                 }`}
               >
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1 text-[10px] font-bold opacity-85 sm:gap-1.5 sm:text-[11px]">
+                  <span className="flex items-center gap-1 text-xs font-bold opacity-85 sm:gap-1.5 sm:text-xs">
                     {domainLocked && (
                       <Lock className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     )}
@@ -506,7 +523,7 @@ export function LessonsView({
                   </span>
                 </span>
                 <span
-                  className={`hidden shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-extrabold tabular-nums sm:inline-block ${
+                  className={`hidden shrink-0 rounded-lg px-2 py-0.5 text-xs font-extrabold tabular-nums sm:inline-block ${
                     domainLocked
                       ? 'bg-amber-100/80 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                       : active
@@ -525,7 +542,7 @@ export function LessonsView({
         <div
           role="tablist"
           aria-label={`وحدات ${activeDomain.titleAr}`}
-          className={`mt-2 grid gap-1.5 ${
+          className={`mt-2 hidden gap-1.5 lg:grid ${
             domainChapters.length === 5
               ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
               : domainChapters.length === 3
@@ -569,7 +586,7 @@ export function LessonsView({
                   </span>
                   <span className="flex shrink-0 items-center gap-1">
                     <span
-                      className={`text-[10px] font-bold tabular-nums ${
+                      className={`text-xs font-bold tabular-nums ${
                         active
                           ? 'text-stone-300 dark:text-slate-900'
                           : 'text-stone-400 dark:text-slate-500'
@@ -609,6 +626,23 @@ export function LessonsView({
       </section>
       )}
 
+      <MobileStickyPicker
+        items={domainChapters.map((item, index) => ({
+          id: item.id,
+          shortLabel: item.shortAr,
+          prefix: `${index + 1}.`,
+          searchText: item.titleAr,
+        }))}
+        selectedId={activeChapterId}
+        onSelect={handleMobileChapterSelect}
+        ariaLabel={`وحدات ${activeDomain.titleAr}`}
+        testIdPrefix="lesson-chapter"
+        onNavigateToContent={() => {
+          const top = lessonContentRef.current?.getBoundingClientRect().top;
+          if (top !== undefined) window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+        }}
+      />
+
       {/* 2. Single-Viewport Active Unit Studio: 1 Clean 3-Step Path (1. افهم -> 2. شوف -> 3. تدرّب) */}
       {isVerifyingServerGate ? (
         <section
@@ -626,6 +660,7 @@ export function LessonsView({
         </section>
       ) : isCurrentChapterLocked ? (
         <section
+          ref={(node) => { lessonContentRef.current = node; }}
           data-testid="lesson-locked-gate"
           aria-label={`الوحدة المقفلة: ${chapter.titleAr}`}
           className="rounded-2xl border border-amber-300/80 bg-white p-6 text-right shadow-xs sm:p-8 dark:border-amber-500/35 dark:bg-slate-900"
@@ -675,15 +710,16 @@ export function LessonsView({
         </section>
       ) : (
       <section
+        ref={(node) => { lessonContentRef.current = node; }}
         aria-label={`درس ${chapter.titleAr}`}
         data-night-owl-card="true"
-        className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900"
+        className="min-w-0 max-w-full overflow-x-clip rounded-2xl border border-[#E2E8F0] bg-white p-3.5 shadow-sm sm:p-4 dark:border-[#1F2E35] dark:bg-[#111C21]"
       >
         {/* Compact Header: Title + Done Check + Discreet "مرجع الباك" + ONE 3-Step Tab Bar */}
         <div className="mb-3 space-y-2.5 border-b border-stone-100 pb-2.5 dark:border-slate-800">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-stone-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-stone-600 dark:text-slate-300">
                 <span className="font-extrabold text-stone-700 dark:text-slate-300">
                   {chapter.code} · {activeDomain.trimesterAr}
                 </span>
@@ -714,18 +750,25 @@ export function LessonsView({
                   </span>
                 )}
               </div>
-              <h2 className="mt-0.5 text-base font-extrabold leading-snug text-stone-950 sm:text-lg dark:text-white">
+              <h2 className="mt-0.5 text-xl leading-[1.55] font-extrabold text-slate-950 sm:text-2xl dark:text-[#E6EEF0]">
                 {chapter.titleAr}
               </h2>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              {fontScaleLevel && onStepFontScale && (
+                <FontSizeStepper
+                  fontScaleLevel={fontScaleLevel}
+                  onStepFontScale={onStepFontScale}
+                  contextLabelAr="في شريط قراءة الدرس"
+                />
+              )}
               <button
                 type="button"
                 data-testid="lesson-bac-reference-toggle"
                 aria-expanded={showBacReferenceDrawer}
                 onClick={() => setShowBacReferenceDrawer((v) => !v)}
-                className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-extrabold transition-colors ${
+                className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
                   showBacReferenceDrawer
                     ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                     : 'border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
@@ -745,7 +788,7 @@ export function LessonsView({
                 data-testid="lesson-toggle-reviewed-btn"
                 aria-pressed={isCurrentReviewed}
                 onClick={() => handleToggleChapterReviewed(chapter.id)}
-                className={`inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-extrabold transition-colors ${
+                className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
                   isCurrentReviewed
                     ? 'border-emerald-500 bg-emerald-50 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-500/15 dark:text-emerald-200'
                     : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -832,7 +875,7 @@ export function LessonsView({
                           <span className="text-xs font-extrabold text-stone-950 dark:text-white">
                             {ex.labelAr}
                           </span>
-                          <span className="text-[11px] font-extrabold text-amber-800 tabular-nums dark:text-amber-300">
+                          <span className="text-xs font-extrabold text-amber-800 tabular-nums dark:text-amber-300">
                             {ex.points} ن
                           </span>
                         </div>
@@ -903,7 +946,7 @@ export function LessonsView({
                               className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-2.5 py-1.5 text-right text-xs font-bold text-stone-800 hover:bg-stone-100 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
                               <span className="truncate">{ch.officialUnitNum}: {ch.shortAr}</span>
-                              <span className="shrink-0 text-[10px] font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
+                              <span className="shrink-0 text-xs font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
                                 {ch.officialHours}سا
                               </span>
                             </button>
@@ -1018,7 +1061,7 @@ export function LessonsView({
                     <h3 className="text-xs font-extrabold text-stone-800 sm:text-sm dark:text-slate-100">
                       العناوين الرئيسية للدرس
                     </h3>
-                    <span className="text-[11px] font-bold text-stone-500 tabular-nums dark:text-slate-400">
+                    <span className="text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400">
                       {conciseSummary.mainHeadingsAr.length} محاور
                     </span>
                   </div>
@@ -1050,7 +1093,7 @@ export function LessonsView({
                         <KeyRound className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
                         <span>ملخص المنهجية في الباك</span>
                       </h3>
-                      <span className="text-[11px] font-bold text-teal-700 dark:text-teal-300">
+                      <span className="text-xs font-bold text-teal-700 dark:text-teal-300">
                         موجز وهادف
                       </span>
                     </div>
@@ -1060,7 +1103,7 @@ export function LessonsView({
                     </p>
 
                     <div className="space-y-1.5">
-                      <span className="block text-[11px] font-extrabold text-stone-600 dark:text-slate-400">
+                      <span className="block text-xs font-extrabold text-stone-600 dark:text-slate-400">
                         الكلمات المفتاحية للمصحّح:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -1130,7 +1173,7 @@ export function LessonsView({
                     <div className="flex items-start gap-2.5 rounded-xl border border-teal-200/70 bg-teal-50/50 p-3 dark:border-teal-500/25 dark:bg-teal-500/10">
                       <CaptainAvatar size="sm" className="mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <span className="block text-[11px] font-extrabold text-teal-800 dark:text-teal-300">
+                        <span className="block text-xs font-extrabold text-teal-800 dark:text-teal-300">
                           الزبدة بالدارجة
                         </span>
                         <p className="mt-0.5 text-xs font-medium leading-relaxed text-stone-900 sm:text-sm dark:text-slate-100">

@@ -6,6 +6,7 @@
 import { handleAnalyticsWorkerRequest } from './analyticsWorkerHandler';
 import { handleSm2WorkerRequest } from './sm2WorkerHandler';
 import { INTERACTIVE_WORKER_TIMEOUT_MS } from '../lib/clickLatencyBudget';
+import { CAHIER_QCM } from '../lib/cahierCorpus';
 import type {
   AnalyticsWorkerRequest,
   AnalyticsWorkerResultMap,
@@ -208,7 +209,12 @@ const analyticsChannel = createWorkerRpcChannel<
 export function callSm2Worker<TReq extends Sm2WorkerRequest>(
   request: TReq,
 ): Promise<Sm2WorkerResultMap[TReq['type']]> {
-  return sm2Channel.call(request);
+  const payload = (
+    request.type === 'build_completed_sprint' && !request.qcmBank
+      ? { ...request, qcmBank: CAHIER_QCM }
+      : request
+  ) as TReq;
+  return sm2Channel.call(payload);
 }
 
 export function callAnalyticsWorker<TReq extends AnalyticsWorkerRequest>(

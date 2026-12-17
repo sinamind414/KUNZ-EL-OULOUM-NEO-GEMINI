@@ -651,12 +651,9 @@ function renderGraphBody(id: DrillGraphId) {
           {/* Without Sarin (Normal): ACh hydrolyzed rapidly by AChE -> Acetate + Choline */}
           <path d={`M ${mx(0)} ${my(88)} C ${mx(2)} ${my(82)}, ${mx(3.5)} ${my(18)}, ${mx(10)} ${my(4)}`} fill="none" stroke="#0D9488" strokeWidth="3.2" strokeDasharray="7 4" />
 
-          <rect x={mx(3.4)} y={52} width={262} height={36} rx={7} fill="#E11D48" />
-          <text x={mx(3.4) + 131} y={68} textAnchor="middle" direction="rtl" fill="#FFFFFF" className="text-[10px] font-extrabold">
+          <rect x={mx(3.4)} y={58} width={262} height={26} rx={7} fill="#E11D48" />
+          <text x={mx(3.4) + 131} y={75} textAnchor="middle" direction="rtl" fill="#FFFFFF" className="text-[10px] font-extrabold">
             بوجود السارين (GB): ثبات ACh (86%)
-          </text>
-          <text x={mx(3.4) + 131} y={82} textAnchor="middle" direction="rtl" fill="#FFE4E6" className="text-[9px] font-bold">
-            تثبيط AChE ← بقاء قنوات Na⁺ مفتوحة ← تشنّج!
           </text>
 
           <rect x={mx(4.1)} y={144} width={244} height={34} rx={7} className="fill-teal-50 stroke-teal-300 dark:fill-teal-950/90 dark:stroke-teal-600" />

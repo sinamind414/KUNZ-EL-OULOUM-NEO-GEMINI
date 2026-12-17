@@ -4,7 +4,7 @@
 // 1. Live 03:00 decision trainer across 4 realistic Algerian BAC SVT exam pairs (Ex.3 8-pts priority).
 // 2. Official 4h30 time-management plan (270 minutes).
 // 3. Interactive persisted Jour J material checklist.
-// 4. Viral TikTok / Instagram Story share & caption copy.
+// 4. Viral Instagram Story share & caption copy.
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -562,7 +562,7 @@ export function SubjectChoiceSimulatorModal({
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-black text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950"
               >
                 <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>بطاقة Story (TikTok / Instagram)</span>
+                <span>بطاقة Story (Instagram)</span>
               </button>
             )}
             <button

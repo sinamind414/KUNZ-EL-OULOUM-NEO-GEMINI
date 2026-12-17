@@ -6,8 +6,43 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import type { ManifestTransform } from 'workbox-build';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Keeps only the critical app shell in the precache manifest:
+ * every JS/CSS module statically referenced by `index.html`, plus the HTML,
+ * manifest, notification SW script, icons and header avatar.
+ * Lazy JS chunks, schemas, tutor JSON and fonts are served at runtime with
+ * CacheFirst (configured in `runtimeCaching`) so the 4G install stays light.
+ */
+const criticalShellManifestTransform: ManifestTransform = (entries) => {
+  const distDir = path.resolve(ROOT_DIR, 'dist');
+  const critical = new Set<string>();
+  try {
+    const html = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+    for (const match of html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)) {
+      critical.add(match[1].replace(/^\//, ''));
+    }
+  } catch {
+    return { manifest: entries, warnings: ['index.html introuvable pour filtrer le precache'] };
+  }
+  const always = new Set([
+    'index.html',
+    'manifest.webmanifest',
+    'sw-notifications.js',
+    'assets/coach-sina/coach-avatar.png',
+  ]);
+  const manifest = entries.filter((entry) => {
+    const url = entry.url.replace(/^\//, '');
+    if (critical.has(url)) return true;
+    if (always.has(url)) return true;
+    if (/^icons\/.*\.png$/i.test(url)) return true;
+    return false;
+  });
+  return { manifest, warnings: [] };
+}
 
 /**
  * Emits & serves the deterministic Capitaine Kunz El Ouloum tutor bases
@@ -119,8 +154,20 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2,json}'],
-          globIgnores: ['**/audio/**', '**/assets/aistudio/**', '**/assets/generated/**'],
+          globPatterns: [
+            '**/*.{js,css,html}',
+            'icons/*.png',
+            'assets/coach-sina/coach-avatar.png',
+          ],
+          globIgnores: [
+            '**/audio/**',
+            '**/assets/aistudio/**',
+            '**/assets/generated/**',
+            '**/tutor/*.json',
+            '**/assets/images/schemas/**',
+            '**/fonts/**',
+          ],
+          manifestTransforms: [criticalShellManifestTransform],
           maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
           navigateFallback: 'index.html',
           navigateFallbackDenylist: [
@@ -152,6 +199,41 @@ export default defineConfig(() => {
               },
             },
             {
+              // Lazy JS chunks (views, simulators, workers) — cached on first open.
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && /^\/assets\/.*\.js$/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'kunz-lazy-chunks',
+                expiration: {
+                  maxEntries: 150,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
+              // Scientific schemas — fetched at first display, kept 90 days.
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin &&
+                /^\/assets\/images\/schemas\/.*\.(?:png|jpe?g|webp|svg|gif|ico)$/i.test(
+                  url.pathname,
+                ),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'kunz-schemas-assets',
+                expiration: {
+                  maxEntries: 160,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: ({ url, sameOrigin }) =>
                 sameOrigin &&
                 /^\/(?:assets\/(?:aistudio|coach-sina|generated|images|svt)|src\/assets|icons)\/.*\.(?:png|jpe?g|webp|svg|ico)$/i.test(
@@ -161,7 +243,7 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'kunz-media-assets',
                 expiration: {
-                  maxEntries: 300,
+                  maxEntries: 500,
                   maxAgeSeconds: 60 * 60 * 24 * 180,
                 },
                 cacheableResponse: {
@@ -187,12 +269,12 @@ export default defineConfig(() => {
             {
               urlPattern: ({ url, sameOrigin }) =>
                 sameOrigin && /^\/tutor\/.*\.json$/i.test(url.pathname),
-              handler: 'StaleWhileRevalidate',
+              handler: 'CacheFirst',
               options: {
                 cacheName: 'kunz-tutor-bases',
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
                 },
                 cacheableResponse: {
                   statuses: [200],

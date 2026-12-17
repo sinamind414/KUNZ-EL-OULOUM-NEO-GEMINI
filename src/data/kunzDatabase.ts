@@ -197,7 +197,7 @@ export const ActiveLesson_D1_U1_L3_Traduction: ActiveLesson = {
       type: 'HOTSPOT_AND_METHODOLOGY',
       objective: 'إظهار دور الريبوزوم وتطبيق منهجية التحليل',
       introText: 'تتم الترجمة على مستوى عضيات خلوية تسمى الريبوزومات. يتكون الريبوزوم من تحت وحدتين وتحتضن ARNm لتركيب السلسلة الببتيدية. تتطلب هذه العملية تدخل ARNt الناقل للأحماض الأمينية.',
-      schemaSrc: '/assets/svt/d1_u1_l3_traduction_ribosome.svg',
+      schemaSrc: '/assets/images/schemas/domaine1_proteines/schema_03_traduction.svg',
       hotspot: {
         prompt: 'انقر على الموقع الذي يحمل الحمض الأميني الجديد القادم مع ARNt (الموقع A).',
         correctZone: { x: 35, y: 40, radius: 12 },

@@ -68,7 +68,7 @@ import {
   type QuizQuestion,
 } from './data/smartBotData';
 import type { TutorKnowledgeChunk } from './tutorKnowledge';
-import { tutorKnowledgeSiChargee } from './data/tutorKnowledgeRuntime';
+import { getTutorKnowledgeState, tutorKnowledgeSiChargee } from './data/tutorKnowledgeRuntime';
 import { BOOK_TUTOR_QA, findBestBookQA, type BookTutorQA } from './bookTutorQA';
 import { findBestMethodologyQA } from './methodologyKnowledge';
 import { lessonIndexSiChargee } from './data/lessonIndexRuntime';
@@ -349,12 +349,17 @@ const BOOK_CHUNKS: SearchChunk[] = BOOK_TUTOR_QA.map((q: BookTutorQA) => ({
 let chunksOpusCache: SearchChunk[] | null = null;
 
 /** Chunks opuscules (tutorKnowledge, 428 × content) — Phase B bundle : cache
- *  paresseux, [] tant que le JSON n'est pas arrivé (dégradation honnête). */
+ *  paresseux, [] tant que le JSON n'est pas arrivé (dégradation honnête).
+ *  PATCH beta-rc2 Lot 2 : les chunks sommaires (kind 'unit_summary', compteurs
+ *  « عدد الدروس » des unités) sont EXCLUS du top-k des réponses scientifiques —
+ *  ils restent disponibles pour la navigation, pas comme contenu de réponse. */
 function chunksOpus(): SearchChunk[] {
   if (chunksOpusCache) return chunksOpusCache;
   const donnees = tutorKnowledgeSiChargee();
   if (!donnees) return [];
-  chunksOpusCache = donnees.map((c: TutorKnowledgeChunk) => ({
+  chunksOpusCache = donnees
+    .filter((c: TutorKnowledgeChunk) => c.kind !== 'unit_summary')
+    .map((c: TutorKnowledgeChunk) => ({
     id: c.id,
     type: 'opus' as const,
     title: c.title,
@@ -3425,9 +3430,15 @@ export function processStudentInput(
     ? DOMAINS.find((d) => d.id === domaineAffiche)?.quickActions || ['العودة للقائمة الرئيسية']
     : DOMAINS.map((d) => d.title);
 
-  const tete = domaineTitre
-    ? `🤔 سؤالك في مجال **${domaineTitre}**، لكنّي لم أجد في دروسي نصًّا يجيب عنه بدقّة.`
-    : '🤔 لم أجد في دروسي نصًّا يجيب عن سؤالك بدقّة.';
+  // PATCH beta-rc2 Lot 2 : si la base opuscules est dégradée (fetch échoué),
+  // ne jamais prétendre « rien trouvé » — l'absence de réponse vient d'une
+  // base indisponible, pas d'un contenu inexistant.
+  const knowledgeDegraded = getTutorKnowledgeState().status === 'degraded';
+  const tete = knowledgeDegraded
+    ? '🔌 قاعدة المعرفة غير متاحة حالياً — تعذّر تحميلها. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة بضغط زر « إعادة المحاولة » في أعلى المحادثة.'
+    : domaineTitre
+      ? `🤔 سؤالك في مجال **${domaineTitre}**، لكنّي لم أجد في دروسي نصًّا يجيب عنه بدقّة.`
+      : '🤔 لم أجد في دروسي نصًّا يجيب عن سؤالك بدقّة.';
 
   return {
     session,

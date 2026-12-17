@@ -1,6 +1,6 @@
 // src/lib/shareScoreCard.ts
 // Generates a crisp 1080x1920 (9:16 Story) shareable PNG achievement card
-// for Instagram Stories, TikTok, and WhatsApp ("شارك إنجازك").
+// for Instagram Stories and WhatsApp ("شارك إنجازك").
 
 export interface ShareCardPayload {
   studentName: string;

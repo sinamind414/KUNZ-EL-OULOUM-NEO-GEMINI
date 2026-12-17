@@ -126,7 +126,7 @@ export const SCHEMA_DRILLS: SchemaDrill[] = [
     elements: [
       { id: 'primaire', labelAr: 'البنية الأولية: تسلسل خطي + رابطة ببتيدية', points: 2 },
       { id: 'secondaire', labelAr: 'البنية الثانوية: لولب α وصفيحة β + روابط هيدروجينية', points: 2 },
-      { id: 'tertiaire', labelAr: 'البنية الثالثية: شكل فراغي + جسر ثنائي الكبريت', points: 2 },
+      { id: 'tertiaire', labelAr: 'البنية الثالثية: شكل فراغي + روابط مثبتة (هيدروجينية، أيونية، كارهة للماء، وجسر ثنائي الكبريت عند وجوده)', points: 2 },
       { id: 'quaternaire', labelAr: 'البنية الرباعية: عدة سلاسل (مثال الهيموغلوبين)', points: 2 },
       { id: 'titre', labelAr: 'عنوان عام للمخطط', points: 1 },
       { id: 'ordre', labelAr: 'ترتيب تصاعدي واضح من الأولية إلى الرباعية', points: 1 },

@@ -307,7 +307,7 @@ export function GuidedBreadcrumbBar({
               aria-expanded={streamMenuOpen}
               aria-label={`الشعبة الحالية: ${level.shortAr} — اضغط لتغيير الشعبة`}
               onClick={() => setStreamMenuOpen((v) => !v)}
-              className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-extrabold text-stone-700 transition-colors hover:border-teal-400 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500/60 dark:hover:text-teal-300"
+              className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-extrabold text-stone-700 transition-colors hover:border-teal-400 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500/60 dark:hover:text-teal-300"
             >
               <GraduationCap
                 className="h-3.5 w-3.5 shrink-0 text-teal-700 dark:text-teal-400"
@@ -329,7 +329,7 @@ export function GuidedBreadcrumbBar({
                 data-testid="breadcrumb-stream-menu"
                 className="absolute left-0 top-full z-40 mt-1.5 w-64 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
               >
-                <p className="px-2.5 py-1 text-[10px] font-extrabold text-stone-500 dark:text-slate-400">
+                <p className="px-2.5 py-1 text-xs font-extrabold text-stone-500 dark:text-slate-400">
                   تغيير الشعبة (يُحفظ تلقائياً)
                 </p>
                 {STUDENT_LEVELS.map((option) => {
@@ -355,7 +355,7 @@ export function GuidedBreadcrumbBar({
                         <span className="block text-xs font-extrabold">
                           {option.shortAr}
                         </span>
-                        <span className="block text-[10px] font-semibold text-stone-500 dark:text-slate-400">
+                        <span className="block text-xs font-semibold text-stone-500 dark:text-slate-400">
                           {option.metaAr}
                         </span>
                       </div>
@@ -372,7 +372,7 @@ export function GuidedBreadcrumbBar({
             )}
           </>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-stone-500 dark:text-slate-400">
             <GraduationCap className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
             <span>{level.shortAr}</span>
           </span>
@@ -725,7 +725,7 @@ export function RubriqueSelectionScreen({
           </p>
           <p
             data-testid="hub-honest-status-line"
-            className="mt-0.5 text-[11px] font-bold leading-relaxed text-stone-500 tabular-nums dark:text-slate-400"
+            className="mt-0.5 text-xs font-bold leading-relaxed text-stone-500 tabular-nums dark:text-slate-400"
           >
             {hasEarnedActivity && typeof displayedEstGrade === 'number' ? (
               <>
@@ -792,7 +792,7 @@ export function RubriqueSelectionScreen({
               <p className="text-xs font-extrabold leading-tight text-teal-300">
                 {COACH_SINA_BRAND_AR} · خطوتك الآن
               </p>
-              <p className="mt-0.5 text-[11px] font-semibold leading-snug text-stone-300">
+              <p className="mt-0.5 text-xs font-semibold leading-snug text-stone-300">
                 {coachPlan.priorityTagAr}
               </p>
             </div>
@@ -800,9 +800,9 @@ export function RubriqueSelectionScreen({
 
           <div className="shrink-0 text-left tabular-nums">
             <p className="text-xs font-extrabold leading-tight text-teal-300">
-              رادار {displayedRadarAvg}%
+              {hasEarnedActivity ? `رادار ${displayedRadarAvg}%` : 'رادار —'}
             </p>
-            <p className="mt-0.5 text-[11px] font-bold leading-tight text-stone-400">
+            <p className="mt-0.5 text-xs font-bold leading-tight text-stone-400">
               اليوم {todayDay.day}/{TOTAL_BAC_DAYS}
             </p>
           </div>
@@ -840,7 +840,7 @@ export function RubriqueSelectionScreen({
                     onClick={() =>
                       onChangeProgramScope({ domainId: ch.domainId, chapterId: ch.id })
                     }
-                    className={`inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
+                    className={`inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-extrabold transition-colors ${
                       selected
                         ? 'bg-teal-500 text-slate-950'
                         : 'bg-white/10 text-stone-200 hover:bg-white/15'
@@ -926,11 +926,11 @@ export function RubriqueSelectionScreen({
                   <span className="text-xs font-extrabold text-white">
                     {alt.titleAr}
                   </span>
-                  <span className="shrink-0 rounded bg-teal-500/20 px-1.5 py-0.5 text-[10px] font-extrabold text-teal-300 tabular-nums">
+                  <span className="shrink-0 rounded bg-teal-500/20 px-1.5 py-0.5 text-xs font-extrabold text-teal-300 tabular-nums">
                     {alt.durationBadgeAr}
                   </span>
                 </div>
-                <p className="text-[11px] leading-snug text-stone-400">
+                <p className="text-xs leading-snug text-stone-400">
                   {alt.subtitleAr}
                 </p>
               </button>
@@ -1002,7 +1002,7 @@ export function RubriqueSelectionScreen({
           <h2 className="text-xs font-extrabold text-stone-600 dark:text-slate-400">
             ورشات أساسية بضغطة واحدة
           </h2>
-          <span className="text-[11px] font-semibold text-stone-400 dark:text-slate-500">
+          <span className="text-xs font-semibold text-stone-400 dark:text-slate-500">
             {activeChapterMeta.shortAr}
           </span>
         </div>
@@ -1025,7 +1025,7 @@ export function RubriqueSelectionScreen({
                 <span className="block text-sm font-extrabold text-stone-950 dark:text-white">
                   وضع ما قبل الفرض
                 </span>
-                <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
+                <p className="mt-0.5 line-clamp-1 text-xs font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
                   إنقاذ 10 د: فخاخ ONEC + وثيقة مفتاحية
                 </p>
               </div>
@@ -1057,7 +1057,7 @@ export function RubriqueSelectionScreen({
                 <span className="block text-sm font-extrabold text-stone-950 dark:text-white">
                   تحرير وتفكيك التعليمات
                 </span>
-                <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
+                <p className="mt-0.5 line-clamp-1 text-xs font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
                   ورشة المسوّدة والنص العلمي (25 د)
                 </p>
               </div>
@@ -1089,7 +1089,7 @@ export function RubriqueSelectionScreen({
                 <span className="block text-sm font-extrabold text-stone-950 dark:text-white">
                   مواضيع ومحاكاة الباك
                 </span>
-                <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
+                <p className="mt-0.5 line-clamp-1 text-xs font-medium text-stone-500 sm:line-clamp-2 dark:text-slate-400">
                   اختيار الموضوع والتدريب على الورقة (3 د)
                 </p>
               </div>
@@ -1124,7 +1124,7 @@ export function RubriqueSelectionScreen({
               <span className="block text-xs font-extrabold text-stone-900 dark:text-white">
                 أدوات ومواسم إضافية
               </span>
-              <span className="block truncate text-[11px] font-semibold text-stone-500 dark:text-slate-400">
+              <span className="block truncate text-xs font-semibold text-stone-500 dark:text-slate-400">
                 اختبار بعد يوتيوب · {activeSeasonSnap.season.titleAr}
               </span>
             </div>
@@ -1150,7 +1150,7 @@ export function RubriqueSelectionScreen({
                 className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold text-teal-800 dark:text-teal-300">
+                  <span className="text-xs font-extrabold text-teal-800 dark:text-teal-300">
                     {funnelSnap.dayProgressLabelAr}
                   </span>
                 </div>
@@ -1167,8 +1167,8 @@ export function RubriqueSelectionScreen({
                             : 'border-stone-200/80 bg-white text-stone-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
                       }`}
                     >
-                      <p className="text-[10px] font-bold">{m.dayLabelAr}</p>
-                      <p className="mt-0.5 flex items-center justify-center gap-1 truncate text-[11px] font-extrabold">
+                      <p className="text-xs font-bold">{m.dayLabelAr}</p>
+                      <p className="mt-0.5 flex items-center justify-center gap-1 truncate text-xs font-extrabold">
                         {m.done && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
                         <span className="truncate">{m.titleAr}</span>
                       </p>
@@ -1250,7 +1250,7 @@ export function RubriqueSelectionScreen({
                   >
                     <span>{item.unitTitleAr}</span>
                     {item.isFreePreview && (
-                      <span className="text-[10px] font-bold opacity-80">· مجاني</span>
+                      <span className="text-xs font-bold opacity-80">· مجاني</span>
                     )}
                   </button>
                 ))}
@@ -1267,7 +1267,7 @@ export function RubriqueSelectionScreen({
                   <div className="truncate text-xs font-black text-stone-950 dark:text-white">
                     موسم الآن: {activeSeasonSnap.season.titleAr}
                   </div>
-                  <div className="truncate text-[11px] font-semibold text-stone-500 dark:text-slate-400">
+                  <div className="truncate text-xs font-semibold text-stone-500 dark:text-slate-400">
                     {activeSeasonSnap.season.windowLabelAr} · 6 مواسم + سبرينت آخر 10 أيام
                   </div>
                 </div>
@@ -1386,7 +1386,7 @@ export function GuidedBottomActionBar({
       dir="rtl"
       aria-label="التنقل السفلي بين الأقسام الرئيسية"
       data-testid="guided-bottom-bar"
-      className="fixed inset-x-0 bottom-0 z-30 h-16 border-t border-stone-200/90 bg-white/95 backdrop-blur-md pb-safe md:hidden dark:border-slate-800 dark:bg-slate-950/95"
+      className="fixed inset-x-0 bottom-0 z-30 h-16 border-t border-stone-200/90 bg-white/95 pb-safe pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-slate-800 dark:bg-slate-950/95"
     >
       <div
         data-testid="bottom-rubriques-nav"
@@ -1418,10 +1418,10 @@ export function GuidedBottomActionBar({
                   onSelectRubrique(item.id);
                 }
               }}
-              className={`flex min-h-[48px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-extrabold whitespace-nowrap transition-colors sm:px-3 sm:text-xs ${
+              className={`flex min-h-[54px] min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-extrabold whitespace-nowrap transition-colors sm:px-3 ${
                 isActive
                   ? 'text-teal-800 dark:text-teal-300'
-                  : 'text-stone-500 hover:bg-stone-100/80 hover:text-stone-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white'
+                  : 'text-stone-600 hover:bg-stone-100/80 hover:text-stone-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white'
               }`}
             >
               <span

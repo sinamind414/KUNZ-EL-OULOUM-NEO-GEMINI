@@ -13,11 +13,15 @@ export const DIAGRAM_FLASHCARD_URL =
   '/assets/images/schemas/domaine1_proteines/schema_03_traduction.svg';
 export const MASCOT_URL = '/assets/images/mascot-512.png';
 
-/** Logo officiel de la plateforme كنز العلوم (accueil / splash / favicon). */
-export const LOGO_URL = '/logo_site.png';
+/** Logo officiel de la plateforme كنز العلوم (accueil / splash / favicon).
+ *  PATCH beta-rc2 Lot 5 : copie canonique unique /icons/icon-512.png
+ *  (l'ancien /logo_site.png était un doublon MD5 exact, supprimé). */
+export const LOGO_URL = '/icons/icon-512.png';
 
-/** Logo dédié au المرشد الذكي (en-tête + avatars de la conversation). */
-export const MORCHID_LOGO_URL = '/logo_morchid.png';
+/** Logo dédié au المرشد الذكي (en-tête + avatars de la conversation).
+ *  PATCH beta-rc2 Lot 5 : copie canonique coach-avatar.png
+ *  (l'ancien /logo_morchid.png était un doublon MD5 exact, supprimé). */
+export const MORCHID_LOGO_URL = '/assets/coach-sina/coach-avatar.png';
 
 /**
  * VISAGE DU CAPITAINE — le personnage seul, recadré (14/10/2026).
@@ -28,5 +32,7 @@ export const MORCHID_LOGO_URL = '/logo_morchid.png';
  * dorées illisibles — et sans aucun sens, puisqu'un bouton n'a pas à répéter le
  * nom du site. Ce fichier est le MÊME visuel, recadré sur le personnage
  * (280×280 centré sur le buste), sans retouche ni couleur ajoutée.
+ * PATCH beta-rc2 Lot 5 : ce fichier était un doublon MD5 exact de
+ * coach-portrait-square.png — l'URL pointe désormais sur la copie canonique.
  */
-export const CAPITAINE_VISAGE_URL = '/logo_capitaine_avatar.png';
+export const CAPITAINE_VISAGE_URL = '/assets/coach-sina/coach-portrait-square.png';

@@ -6,7 +6,7 @@
 // - Anti-switch mid-exam rule
 // - Official 4h30 time allocation (270 min)
 // - Interactive Jour J material checklist (persisted)
-// - Viral TikTok / Instagram caption generator
+// - Viral Instagram caption generator
 
 import { readEncryptedStorage, writeEncryptedStorage } from './secureLocalStorage';
 
@@ -182,7 +182,7 @@ export const BAC_SUBJECT_CHOICE_SCENARIOS: readonly BacSubjectPairScenario[] = [
           domainAr: 'الاتصال العصبي',
           topicTitleAr: 'تأثير مخدّر على مستقبلات GABA وقنوات Cl⁻',
           studentMasteryPct: 60,
-          trapHintAr: 'تداخل بين 3 منحنيات أوسيلوسكوب.',
+          trapHintAr: 'تداخل بين 3 تسجيلات لراسم الاهتزاز المهبطي.',
         },
         {
           exerciseNumber: 3,

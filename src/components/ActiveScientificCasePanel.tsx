@@ -245,11 +245,6 @@ export function ActiveScientificCasePanel() {
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Right Column (7 cols): Interactive Prompt & Writing Area */}
         <div className="min-w-0 space-y-3 lg:col-span-7">
-          <ManhadjiyaVisualDocumentCard
-            bundle={getActivePkdPartVisual(currentPart.id)}
-            testId="pkd-case-visual-doc"
-          />
-
           <ActiveReadingHighlighter
             exercise={currentPart}
             stage={currentStage}
@@ -270,6 +265,12 @@ export function ActiveScientificCasePanel() {
             onValidate={handleValidate}
             onProceedToWrite={() => setPartStage('write')}
             onReset={handleReset}
+            betweenPromptAndConsigne={
+              <ManhadjiyaVisualDocumentCard
+                bundle={getActivePkdPartVisual(currentPart.id)}
+                testId="pkd-case-visual-doc"
+              />
+            }
           />
 
           <DraggableKeywordsTray

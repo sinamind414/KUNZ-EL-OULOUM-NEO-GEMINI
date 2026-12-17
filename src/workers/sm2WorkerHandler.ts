@@ -2,7 +2,7 @@
 // Pure request dispatcher for the SM-2 & Completed Units Sprint Web Worker.
 // Also serves as the deterministic fallback in SSR / Node test runtimes.
 
-import { buildCompletedUnitsSprint } from '../lib/completedUnitsSprint';
+import { buildCompletedUnitsSprintFromBank } from '../lib/completedUnitsSprintCore';
 import {
   createInitialCurriculumProgress,
   getSm2FlashcardsSummary,
@@ -58,11 +58,12 @@ export function handleSm2WorkerRequest<TReq extends Sm2WorkerRequest>(
     }
 
     case 'build_completed_sprint': {
-      return buildCompletedUnitsSprint({
+      return buildCompletedUnitsSprintFromBank({
         completedLessons: request.completedLessons,
         extraReviewedChapters: request.extraReviewedChapters,
         allowedDomains: request.allowedDomains,
         count: request.count,
+        qcmBank: request.qcmBank ?? [],
       }) as Sm2WorkerResultMap[TReq['type']];
     }
 

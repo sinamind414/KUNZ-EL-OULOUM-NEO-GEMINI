@@ -233,6 +233,28 @@ export function SubscriptionSettingsModal({
   const [selectedOfferId, setSelectedOfferId] =
     useState<SubscriptionOfferId>('individual');
   const [trioInviteCopied, setTrioInviteCopied] = useState(false);
+  // PATCH beta-rc2 Lot 4 — Coordonnées bénéficiaire pilotées par l'environnement
+  // (vides en bêta publique : message propre, aucun numéro inventé affiché).
+  const [paymentDetailCopied, setPaymentDetailCopied] = useState<string | null>(null);
+  const paymentRip =
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_RIP?.trim() ?? '';
+  const paymentCcp =
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_CCP?.trim() ?? '';
+  const paymentBeneficiary =
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_BENEFICIARY?.trim() ?? '';
+  const paymentSupportWhatsappRaw =
+    (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_SUPPORT_WHATSAPP?.trim() ?? '';
+  const paymentSupportWhatsapp = paymentSupportWhatsappRaw.replace(/[^\d]/g, '');
+  const hasPaymentDetails = Boolean(paymentRip || paymentCcp);
+  const handleCopyPaymentDetail = async (value: string) => {
+    try {
+      await navigator.clipboard?.writeText(value);
+      setPaymentDetailCopied(value);
+      window.setTimeout(() => setPaymentDetailCopied(null), 2000);
+    } catch {
+      // Presse-papiers indisponible : sélection manuelle toujours possible.
+    }
+  };
   const [selectedMethod, setSelectedMethod] =
     useState<PaymentMethodId>('baridimob');
   const [fields, setFields] = useState<PaymentFormFields>(() =>
@@ -1625,7 +1647,7 @@ export function SubscriptionSettingsModal({
                       </p>
                     )}
                     <p className="text-[11px] font-medium text-stone-500 dark:text-slate-400">
-                      حماية APK ضد Telegram: شهادة Ed25519 مقيّدة ببصمة الجهاز + مفتاح SQLite مشفّر عبر Android Keystore + فحص Play Integrity BASIC مرن + نقل واحد مسموح في الموسم.
+                      اشتراكك محميّ على جهازك ويعمل دون إنترنت بعد التفعيل، مع نقل واحد مسموح في الموسم إلى هاتف جديد.
                     </p>
                   </form>
                 )}
@@ -1735,7 +1757,7 @@ export function SubscriptionSettingsModal({
                       const statusText = dom.isFreeTier
                         ? isActive
                           ? 'مفتوح بالكامل · 5 وحدات (و1–و3 مجانية دائماً)'
-                          : 'و1–و3 مجانية · و4 و و5 بالاشتراك'
+                          : 'و1–و3 مجانية · و4 و5 بالاشتراك'
                         : dom.isUnlocked
                           ? 'مفتوح · اشتراك مفعّل'
                           : 'مقفل · يتطلب الاشتراك';
@@ -1824,7 +1846,7 @@ export function SubscriptionSettingsModal({
                   <div className="border-t border-stone-200/80 bg-stone-50/70 px-4 py-2.5 text-xs font-medium text-stone-600 sm:px-5 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                     {isActive
                       ? 'جميع المجالات الدراسية الثلاثة (5 وحدات بروتينات + 3 وحدات طاقة + 3 وحدات تكتونية) مفتوحة بالكامل. الوحدات 1 إلى 3 من المجال 1 مجانية دائماً، والوحدات المتبقية مفتوحة بفضل الاشتراك السنوي.'
-                      : `الوحدات 1 إلى 3 من المجال 1 مجانية دائماً. تفعيل الاشتراك السنوي بـ ${formatDzd(ANNUAL_PLAN_PRICE_DZD)} يفتح — بعد مراجعة الإدارة — و4 (المناعة) و و5 (الاتصال العصبي) والمجال 2 (3 وحدات) والمجال 3 (3 وحدات).`}
+                      : `الوحدات 1 إلى 3 من المجال 1 مجانية دائماً. تفعيل الاشتراك السنوي بـ ${formatDzd(ANNUAL_PLAN_PRICE_DZD)} يفتح — بعد مراجعة الإدارة — و4 (المناعة) و5 (الاتصال العصبي) والمجال 2 (3 وحدات) والمجال 3 (3 وحدات).`}
                   </div>
                 </section>
               )}
@@ -1849,24 +1871,33 @@ export function SubscriptionSettingsModal({
                         <span>بنية حماية v1 Android (APK) · عمل 100% دون إنترنت بعد التفعيل</span>
                       </div>
                       <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
-                        تحقّق أولي مرن خلال ثانيتين عبر{' '}
-                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                          Play Integrity (BASIC)
-                        </strong>{' '}
-                        مع دعم هواتف Huawei دون Google Play، ثم شهادة{' '}
-                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                          Ed25519
-                        </strong>{' '}
-                        مقيّدة بجهازك ومفتاح{' '}
-                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                          SQLCipher
-                        </strong>{' '}
-                        يُختَم داخل{' '}
-                        <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
-                          Android Keystore
-                        </strong>{' '}
-                        لمنع مشاركة الأكواد أو فك التشفير على Telegram.
+                        اشتراكك محميّ ضد النسخ والمشاركة، ويعمل دون إنترنت بعد التفعيل.
                       </p>
+                      {/* PATCH beta-rc2 Lot 4 — détails techniques repliés */}
+                      <details className="group rounded-xl border border-stone-200/80 bg-stone-50/70 px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
+                        <summary className="cursor-pointer text-[11px] font-extrabold text-stone-600 dark:text-slate-300">
+                          الأمان المتقدم
+                        </summary>
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-stone-600 dark:text-slate-300">
+                          تحقّق أولي مرن خلال ثانيتين عبر{' '}
+                          <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                            Play Integrity (BASIC)
+                          </strong>{' '}
+                          مع دعم هواتف Huawei دون Google Play، ثم شهادة{' '}
+                          <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                            Ed25519
+                          </strong>{' '}
+                          مقيّدة بجهازك ومفتاح{' '}
+                          <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                            SQLCipher
+                          </strong>{' '}
+                          يُختَم داخل{' '}
+                          <strong dir="ltr" className="font-mono font-bold text-stone-900 dark:text-white">
+                            Android Keystore
+                          </strong>{' '}
+                          لمنع مشاركة الأكواد أو فك التشفير على Telegram.
+                        </p>
+                      </details>
                     </div>
 
                     <button
@@ -1905,7 +1936,7 @@ export function SubscriptionSettingsModal({
                       <>
                         <span aria-hidden="true">·</span>
                         <span>
-                          مفتاح SQLCipher:{' '}
+                          معرّف مفتاح الاشتراك:{' '}
                           <strong
                             dir="ltr"
                             data-testid="apk-sealed-key-id"
@@ -1932,7 +1963,7 @@ export function SubscriptionSettingsModal({
                           غيّرت هاتفك أو فرمتّه قبل الباك؟ انقل اشتراكك مرة واحدة في الموسم:
                         </label>
                         <p className="text-[11px] font-medium text-stone-500 dark:text-slate-400">
-                          عند تأكيد النقل يُلغى الترخيص تلقائياً على الهاتف السابق ويُصدر مفتاح SQLCipher وشهادة Ed25519 جديدة لهذا الجهاز.
+                          عند تأكيد النقل يُلغى الترخيص تلقائياً على الهاتف السابق ويُصدَر ترخيص جديد لهذا الجهاز.
                         </p>
                       </div>
                       <div className="flex flex-col gap-2 sm:flex-row">
@@ -2005,7 +2036,7 @@ export function SubscriptionSettingsModal({
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-teal-800 dark:text-teal-300">
                         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>تشفير البيانات المحلية (AES-256-GCM · Web Crypto API)</span>
+                        <span>تشفير البيانات المحلية</span>
                       </div>
                       <p className="text-xs leading-relaxed text-stone-600 dark:text-slate-300">
                         تُشفَّر بيانات التقدّم والمحادثات في التخزين المحلي عبر{' '}
@@ -2097,6 +2128,79 @@ export function SubscriptionSettingsModal({
                 </div>
               </div>
 
+              {/* PATCH beta-rc2 Lot 4 — Carte bénéficiaire (étape 1 du paiement) :
+                  coordonnées pilotées par VITE_PAYMENT_* ; message bêta propre
+                  si elles sont vides (aucun numéro inventé). */}
+              <div
+                data-testid="payment-beneficiary-card"
+                className="space-y-2.5 rounded-2xl border border-teal-200/90 bg-teal-50/60 p-4 dark:border-teal-500/35 dark:bg-teal-950/30"
+              >
+                <p className="text-xs font-extrabold text-teal-950 sm:text-sm dark:text-teal-100">
+                  حوّل {formatDzd(selectedOffer.priceDzd)} إلى هذا الحساب
+                </p>
+                {hasPaymentDetails ? (
+                  <div className="space-y-2">
+                    {paymentBeneficiary && (
+                      <p className="text-xs font-bold text-teal-950 dark:text-teal-100">
+                        المستفيد: {paymentBeneficiary}
+                      </p>
+                    )}
+                    {paymentCcp && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-700 dark:text-slate-200">
+                          CCP:{' '}
+                          <strong dir="ltr" className="font-mono tabular-nums text-stone-950 dark:text-white">
+                            {paymentCcp}
+                          </strong>
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="payment-copy-ccp"
+                          onClick={() => void handleCopyPaymentDetail(paymentCcp)}
+                          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-teal-300 bg-white px-3.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-50 dark:border-teal-500/40 dark:bg-slate-900 dark:text-teal-200 dark:hover:bg-teal-950/50"
+                        >
+                          {paymentDetailCopied === paymentCcp ? 'تم النسخ' : 'نسخ'}
+                        </button>
+                      </div>
+                    )}
+                    {paymentRip && (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-stone-700 dark:text-slate-200">
+                          RIP:{' '}
+                          <strong dir="ltr" className="font-mono tabular-nums text-stone-950 dark:text-white">
+                            {paymentRip}
+                          </strong>
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="payment-copy-rip"
+                          onClick={() => void handleCopyPaymentDetail(paymentRip)}
+                          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-teal-300 bg-white px-3.5 text-xs font-extrabold text-teal-900 transition-colors hover:bg-teal-50 dark:border-teal-500/40 dark:bg-slate-900 dark:text-teal-200 dark:hover:bg-teal-950/50"
+                        >
+                          {paymentDetailCopied === paymentRip ? 'تم النسخ' : 'نسخ'}
+                        </button>
+                      </div>
+                    )}
+                    {paymentSupportWhatsapp && (
+                      <a
+                        href={`https://wa.me/${paymentSupportWhatsapp}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="payment-support-whatsapp"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-teal-700 px-4 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+                      >
+                        إرسال الوصل عبر واتساب
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs font-semibold leading-relaxed text-teal-900 dark:text-teal-100">
+                    معلومات الحساب الرسمية ستظهر هنا قريباً — مرحلة الدفع التجريبية مفتوحة للمدعوين حالياً.
+                    يمكنك أيضاً تفعيل اشتراكك عبر كود التفعيل من الإدارة.
+                  </p>
+                )}
+              </div>
+
               {/* Payment Method Selector */}
               <fieldset className="space-y-2.5">
                 <legend className="text-xs font-extrabold text-stone-600 dark:text-slate-300">
@@ -2178,7 +2282,7 @@ export function SubscriptionSettingsModal({
                     aria-hidden="true"
                   />
                   <span>
-                    تعمية جزئية وحماية كاملة للخصوصية: لا يُطلب رقم البطاقة الكامل (16 رقماً) أو رمز CVV أبداً، وتُعمّى الأرقام الحساسة تلقائياً عند مغادرة الحقل، ولا يُخزَّن أي رقم بطاقة أو حساب في التخزين المحلي (<code dir="ltr" className="font-mono text-[11px]">localStorage</code>) مع مسح فوري عند الإغلاق أو الإرسال.
+                    تعمية جزئية وحماية كاملة للخصوصية: لا يُطلب رقم البطاقة الكامل (16 رقماً) أو رمز CVV أبداً، وتُعمّى الأرقام الحساسة تلقائياً عند مغادرة الحقل، ولا يُخزَّن أي رقم بطاقة أو حساب في التخزين المحلي على الجهاز، مع مسح فوري عند الإغلاق أو الإرسال.
                   </span>
                 </div>
 

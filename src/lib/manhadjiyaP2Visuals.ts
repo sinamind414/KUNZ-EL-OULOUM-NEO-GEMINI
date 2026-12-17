@@ -115,7 +115,7 @@ export const LAB_TECHNIQUES_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> = {
   },
   'tech-oscilloscope': {
     id: 'tech-oscilloscope',
-    figureLabelAr: 'وثيقة تقنية · راسم الاهتزاز المهبطي (الأوسيلوسكوب)',
+    figureLabelAr: 'وثيقة تقنية · راسم الاهتزاز المهبطي',
     titleAr: 'تسجيل كمون الراحة، كمون العمل، وكمونات PPSE/PPSI بعد المشبكية',
     captionAr: 'قارن السعة (mV) وتواتر كمونات العمل بين الشاهد والحالة التجريبية.',
     customGraphId: 'ttx_oscilloscope',

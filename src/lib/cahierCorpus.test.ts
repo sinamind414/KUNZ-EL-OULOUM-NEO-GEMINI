@@ -23,6 +23,10 @@ import {
   createInitialCurriculumProgress,
   reviewFlashcardSm2,
 } from './curriculumEngine';
+import {
+  CAHIER_FLASHCARDS_TOTAL_COUNT,
+  getFlashcardIdsForUnit,
+} from './cahierMeta';
 
 test('Full BAC SVT Cahier corpus integrity: 11 units, 531 QCM, 569 flashcards, 23 methodo, 64 recall', () => {
   assert.equal(OFFICIAL_UNITS.length, 11);
@@ -47,6 +51,18 @@ test('Full BAC SVT Cahier corpus integrity: 11 units, 531 QCM, 569 flashcards, 2
       `Unit ${u.unitId} should have flashcards`,
     );
   }
+});
+
+test('Lightweight flashcards metadata matches the full CAHIER_FLASHCARDS corpus exactly', () => {
+  assert.equal(CAHIER_FLASHCARDS_TOTAL_COUNT, CAHIER_FLASHCARDS.length);
+  const flatIds = OFFICIAL_UNITS.flatMap((u) => {
+    const unitIds = getFlashcardIdsForUnit(u.unitId);
+    const expected = CAHIER_FLASHCARDS.filter((c) => c.unitId === u.unitId).map((c) => c.id);
+    assert.deepEqual(unitIds, expected, `Metadata IDs mismatch for unit ${u.unitId}`);
+    return unitIds;
+  });
+  assert.equal(flatIds.length, CAHIER_FLASHCARDS.length);
+  assert.equal(new Set(flatIds).size, CAHIER_FLASHCARDS.length);
 });
 
 test('QCM filtering by unit, difficulty, and deterministic 10-question draw works cleanly', () => {

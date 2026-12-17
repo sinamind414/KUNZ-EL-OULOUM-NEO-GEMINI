@@ -13,7 +13,7 @@ import {
   type MicroChecklist,
   type UserMethodoState,
 } from './methodoEngine';
-import { OFFICIAL_UNIT_MAP } from './cahierCorpus';
+import { OFFICIAL_UNIT_MAP } from './cahierMeta';
 import type { CurriculumProgress, UnitId } from './curriculumEngine';
 import { BAC_MASTERY_TARGET } from './radarStats';
 

@@ -8,7 +8,11 @@
 // - Estimated BAC Grade (/20)
 
 import type { CurriculumProgress, UnitId } from './curriculumEngine';
-import { CAHIER_FLASHCARDS, OFFICIAL_UNITS } from './cahierCorpus';
+import {
+  CAHIER_FLASHCARDS_TOTAL_COUNT,
+  OFFICIAL_UNITS,
+  getFlashcardIdsForUnit,
+} from './cahierMeta';
 import {
   computeRadarAverageScore,
   getWeeklyCheckpointProgress,
@@ -562,20 +566,8 @@ const OFFICIAL_UNIT_TO_LEGACY: Record<number, UnitId> = {
   5: 'u5',
 };
 
-let flashcardsByUnitCache: Map<number, typeof CAHIER_FLASHCARDS> | null = null;
-function getFlashcardsForUnit(unitId: number): typeof CAHIER_FLASHCARDS {
-  if (!flashcardsByUnitCache) {
-    flashcardsByUnitCache = new Map();
-    for (const card of CAHIER_FLASHCARDS) {
-      const list = flashcardsByUnitCache.get(card.unitId);
-      if (list) {
-        list.push(card);
-      } else {
-        flashcardsByUnitCache.set(card.unitId, [card]);
-      }
-    }
-  }
-  return flashcardsByUnitCache.get(unitId) ?? [];
+function getFlashcardsForUnit(unitId: number): readonly string[] {
+  return getFlashcardIdsForUnit(unitId);
 }
 
 /**
@@ -604,7 +596,7 @@ export function computeAlmostFullNudges(
   for (const unit of OFFICIAL_UNITS.slice(0, 5)) {
     const cards = getFlashcardsForUnit(unit.unitId);
     if (cards.length === 0) continue;
-    const mastered = cards.filter((c) => masteredSet.has(c.id)).length;
+    const mastered = cards.filter((id) => masteredSet.has(id)).length;
     const target80 = Math.max(1, Math.ceil(cards.length * 0.8));
     const remaining = Math.max(0, target80 - mastered);
     const pct = Math.round((mastered / cards.length) * 100);
@@ -686,7 +678,8 @@ export function computeEstimatedBacGrade(
   const radarAvg = computeRadarAverageScore(methodoState.radar_scores); // 25..100
   const masteredRatio = Math.min(
     1,
-    curriculumProgress.mastered_flashcards.length / Math.max(1, CAHIER_FLASHCARDS.length * 0.6),
+    curriculumProgress.mastered_flashcards.length /
+      Math.max(1, CAHIER_FLASHCARDS_TOTAL_COUNT * 0.6),
   );
   const daysRatio = Math.min(1, methodoState.completed_days.length / 40);
   const xpRatio = Math.min(1, totalXp / 2000);

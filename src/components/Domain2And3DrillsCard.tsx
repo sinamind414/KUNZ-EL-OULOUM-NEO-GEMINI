@@ -245,19 +245,21 @@ function DomainPrecisionQuizShell({
         </span>
       </div>
 
-      <div className="mt-3.5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="flex flex-col justify-center lg:col-span-5">
-          <DomainSvgDiagram tag={q.visualTag} />
-        </div>
-
-        <div className="space-y-2.5 lg:col-span-7">
+      <div className="mt-3.5 space-y-3">
+        <div className="space-y-1">
           <p className="text-xs font-extrabold text-teal-800 dark:text-teal-300">
             {q.titleAr}
           </p>
           <p className="text-xs font-extrabold leading-relaxed text-stone-950 sm:text-sm dark:text-white">
             {q.promptAr}
           </p>
+        </div>
 
+        <div className="flex flex-col justify-center">
+          <DomainSvgDiagram tag={q.visualTag} />
+        </div>
+
+        <div className="space-y-2.5">
           <div className="space-y-1.5">
             {q.optionsAr.map((opt, optIdx) => {
               const selected = picked === optIdx;

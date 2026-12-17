@@ -3,7 +3,7 @@
 // Uses tap-to-underline segments (mobile RTL friendly), dual-coded 4-marker styling (color + stroke + icon),
 // progressive single-clue hints, «لماذا سطّرناها؟» explanations, and a live-checking writing plan.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import {
   ArrowLeft,
@@ -173,6 +173,8 @@ export interface ActiveReadingHighlighterProps {
   keyDataPointsAr?: readonly string[];
   /** Preserves existing test id on short text paragraph when mounted in MethodologyLabPanel */
   textTestId?: string;
+  /** Optional scientific visual slot rendered after the context/statement and before the consigne */
+  betweenPromptAndConsigne?: ReactNode;
 }
 
 export function ActiveReadingHighlighter({
@@ -188,6 +190,7 @@ export function ActiveReadingHighlighter({
   onReset,
   keyDataPointsAr,
   textTestId,
+  betweenPromptAndConsigne,
 }: ActiveReadingHighlighterProps) {
   const [activeMarker, setActiveMarker] = useState<HighlightCategory>('data');
   const [focusedSegmentId, setFocusedSegmentId] = useState<string | null>(null);
@@ -777,6 +780,9 @@ export function ActiveReadingHighlighter({
           </div>
         )}
       </div>
+
+      {/* 2b. Optional Scientific Document / Visual (always after prompt, before consigne) */}
+      {betweenPromptAndConsigne}
 
       {/* 3. Interactive BAC Consigne Box */}
       <div className="flex items-start gap-2 rounded-xl border border-teal-200/80 bg-teal-50/60 px-3 py-2 dark:border-teal-500/30 dark:bg-teal-500/10">

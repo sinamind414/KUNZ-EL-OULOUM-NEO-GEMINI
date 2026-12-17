@@ -5,6 +5,7 @@
 import type { DomainId, ProgramChapterId } from '../data/nationalProgramData';
 import type { TakadoumiCoachDiagnostic } from '../lib/captainCoachLogic';
 import type { CompletedSprintPayload } from '../lib/completedUnitsSprint';
+import type { CahierQcmItem } from '../lib/cahierCorpus';
 import type {
   CurriculumProgress,
   FlashcardSm2Record,
@@ -80,6 +81,8 @@ export interface BuildCompletedSprintRequest {
   extraReviewedChapters: ProgramChapterId[];
   allowedDomains: DomainId[];
   count: number;
+  /** QCM bank injected by the main thread so the worker stays free of the full corpus payload. */
+  qcmBank?: CahierQcmItem[];
 }
 
 export interface ComputeSm2FlashcardsSummaryRequest {

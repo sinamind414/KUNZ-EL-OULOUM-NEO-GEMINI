@@ -4,7 +4,7 @@
 // 2. 6 Complete Worked BAC Models (Ex 1/2/3 across Domains 1/2/3) with 1-click load into Consigne Decomposer
 // 3. 3 Visual Diagram/Schema Production Guides with interactive pre-submission verification checklist
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpLeft,
@@ -36,6 +36,7 @@ import {
 import { ManhadjiyaVisualDocumentCard } from './ManhadjiyaVisualDocumentCard';
 import { CompactPlateStrip } from './PlateLightbox';
 import { getWorkedModelVisual } from '../lib/manhadjiyaP1Visuals';
+import { MobileStickyPicker } from './MobileStickyPicker';
 import {
   getLabTechniqueVisual,
   getSchemaCraftVisual,
@@ -87,6 +88,7 @@ export function ManhadjiyaBooksTreasurePanel({
     activeDomainId ?? 'all',
   );
   const [modelType, setModelType] = useState<BacExerciseBadge | 'all'>('all');
+  const [activeModelId, setActiveModelId] = useState<string>('');
   const [revealedStepsByModel, setRevealedStepsByModel] = useState<Record<string, number>>({});
 
   // Schema guide active selection + interactive checklist ticks
@@ -103,11 +105,51 @@ export function ManhadjiyaBooksTreasurePanel({
     [modelDomain, modelType],
   );
 
+  // Mobile (< 1024px): the 6 worked models are full-length documents (~1000px each),
+  // so only the active one is shown and a `MobileStickyPicker` switches between them.
+  // Desktop keeps the full stacked list untouched.
+  const activeModel = useMemo(
+    () => visibleModels.find((model) => model.id === activeModelId) ?? visibleModels[0] ?? null,
+    [visibleModels, activeModelId],
+  );
+
+  const modelDetailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToModelDetail = () => {
+    const node = modelDetailRef.current;
+    if (!node) return;
+    // The sticky picker (44px bar + spacing) sits on top of the viewport on mobile,
+    // so subtract its height to keep the model heading visible below it.
+    const pickerHeight =
+      typeof window !== 'undefined' && window.innerWidth < 1024 ? 56 : 0;
+    const top = node.getBoundingClientRect().top;
+    window.scrollTo({
+      top: Math.max(0, window.scrollY + top - pickerHeight),
+      behavior: 'smooth',
+    });
+  };
+  const selectModelFromPicker = (id: string) => {
+    setActiveModelId(id);
+    scrollToModelDetail();
+  };
+
   const activeSchema = useMemo(
     () =>
       SCHEMA_CRAFT_GUIDES.find((g) => g.id === activeSchemaId) ?? SCHEMA_CRAFT_GUIDES[0],
     [activeSchemaId],
   );
+
+  // Mobile (< 1024px): the schema selector grid is hidden and a
+  // `MobileStickyPicker` selects the schema guide above its workbench.
+  const schemaDetailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToSchemaDetail = () => {
+    const top = schemaDetailRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
+  const selectSchemaFromPicker = (id: string) => {
+    setActiveSchemaId(id);
+    scrollToSchemaDetail();
+  };
 
   const schemaCheckedCount = activeSchema.mandatoryChecklistAr.filter(
     (_, idx) => checkedSchemaItems[`${activeSchema.id}-${idx}`],
@@ -384,16 +426,46 @@ export function ManhadjiyaBooksTreasurePanel({
             </div>
           ) : (
             <div className="space-y-3">
+              {/* Mobile (< 1024px): each worked model is a ~1000px full document, so a
+                  sticky picker switches between them and only the active one is rendered.
+                  Desktop keeps the full stacked list. */}
+              <MobileStickyPicker
+                items={visibleModels.map((model, index) => ({
+                  id: model.id,
+                  shortLabel: model.titleAr,
+                  prefix: `${index + 1}.`,
+                  searchText: `${model.themeAr} ${model.contextAr} ${model.consigneAr}`,
+                }))}
+                selectedId={activeModel?.id ?? ''}
+                onSelect={selectModelFromPicker}
+                ariaLabel="النماذج المحلولة"
+                testIdPrefix="worked-model"
+                searchPlaceholder="ابحث في النماذج (مثلاً: الهيموغلوبين، CFTR، الجيولوجيا)..."
+                filters={EXERCISE_TYPE_OPTIONS.map((exType) => ({
+                  id: exType.id,
+                  label: exType.labelAr,
+                }))}
+                activeFilter={modelType}
+                onFilterChange={(id) =>
+                  setModelType(id as BacExerciseBadge | 'all')
+                }
+                onNavigateToContent={scrollToModelDetail}
+              />
+
+              <div ref={modelDetailRef} className="space-y-3">
               {visibleModels.map((model) => {
                 const revealedCount = revealedStepsByModel[model.id] ?? 0;
                 const totalSteps = model.steps.length;
                 const allRevealed = revealedCount >= totalSteps;
+                const isActiveOnMobile = model.id === activeModel?.id;
 
                 return (
                   <article
                     key={model.id}
                     data-testid={`worked-model-card-${model.id}`}
-                    className="rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60"
+                    className={`rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/60 ${
+                      isActiveOnMobile ? '' : 'hidden lg:block'
+                    }`}
                   >
                     <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
@@ -421,13 +493,13 @@ export function ManhadjiyaBooksTreasurePanel({
                       )}
                     </div>
 
-                    {/* Official Consigne Box */}
+                    {/* Situation & Document (1) Context — always before the visual */}
                     <div className="mt-2.5 rounded-lg border border-stone-200/80 bg-stone-50 p-3 dark:border-slate-800 dark:bg-slate-900">
-                      <span className="block text-[10px] font-extrabold text-stone-500 dark:text-slate-400">
-                        نص التعليمة النموذجية:
+                      <span className="block text-[10px] font-extrabold text-teal-700 dark:text-teal-300">
+                        السياق العلمي والوثيقة (1):
                       </span>
-                      <p className="mt-0.5 text-xs font-extrabold leading-relaxed text-stone-900 dark:text-slate-100">
-                        {model.consigneAr}
+                      <p className="mt-1 text-xs font-medium leading-[1.95] text-stone-800 dark:text-slate-200">
+                        {model.contextAr}
                       </p>
                     </div>
 
@@ -437,6 +509,16 @@ export function ManhadjiyaBooksTreasurePanel({
                         compact
                         testId={`worked-model-visual-doc-${model.id}`}
                       />
+                    </div>
+
+                    {/* Official Consigne Box */}
+                    <div className="mt-2.5 rounded-lg border border-stone-200/80 bg-stone-50 p-3 dark:border-slate-800 dark:bg-slate-900">
+                      <span className="block text-[10px] font-extrabold text-stone-500 dark:text-slate-400">
+                        نص التعليمة النموذجية:
+                      </span>
+                      <p className="mt-0.5 text-xs font-extrabold leading-relaxed text-stone-900 dark:text-slate-100">
+                        {model.consigneAr}
+                      </p>
                     </div>
 
                     {/* Step-by-step Reveal Controls */}
@@ -507,6 +589,7 @@ export function ManhadjiyaBooksTreasurePanel({
                   </article>
                 );
               })}
+              </div>
             </div>
           )}
         </div>
@@ -515,8 +598,8 @@ export function ManhadjiyaBooksTreasurePanel({
       {/* ==================== TAB 3: 3 VISUAL SCHEMA / DIAGRAM CRAFT GUIDES ==================== */}
       {activeTab === 'schemas' && (
         <div data-testid="manhadjiya-treasure-schemas-view" className="space-y-3">
-          {/* Schema Type Selector */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {/* Schema Type Selector (desktop only; mobile uses the sticky picker) */}
+          <div className="hidden grid-cols-1 gap-2 sm:grid-cols-3 lg:grid">
             {SCHEMA_CRAFT_GUIDES.map((guide) => {
               const isSelected = guide.id === activeSchema.id;
               return (
@@ -544,6 +627,22 @@ export function ManhadjiyaBooksTreasurePanel({
           </div>
 
           {/* Visual Reference Model for Selected Schema Type */}
+          <MobileStickyPicker
+            items={SCHEMA_CRAFT_GUIDES.map((guide, index) => ({
+              id: guide.id,
+              shortLabel: guide.kindAr,
+              prefix: `${index + 1}.`,
+              searchText: `${guide.whenRequiredAr} ${guide.coreRuleAr}`,
+            }))}
+            selectedId={activeSchema.id}
+            onSelect={selectSchemaFromPicker}
+            ariaLabel="الرسومات التخطيطية"
+            testIdPrefix="schema-guide"
+            searchPlaceholder="ابحث في أنواع الرسومات..."
+            onNavigateToContent={scrollToSchemaDetail}
+          />
+
+          <div ref={schemaDetailRef} className="space-y-3">
           <ManhadjiyaVisualDocumentCard
             bundle={getSchemaCraftVisual(activeSchema.id)}
             testId={`schema-visual-doc-${activeSchema.id}`}
@@ -646,6 +745,7 @@ export function ManhadjiyaBooksTreasurePanel({
                 </p>
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}

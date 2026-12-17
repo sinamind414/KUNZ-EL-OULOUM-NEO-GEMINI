@@ -44,7 +44,7 @@ import {
   type TutorRewardDetails,
   type EngineResult,
 } from '../smartTutorEngine';
-import { useBasesTuteurPrechargees } from '../data/useBasesTuteur';
+import { useBasesTuteur } from '../data/useBasesTuteur';
 import { DOMAINS } from '../data/smartBotData';
 import { loadSession, loadSessionAsync, saveSession, resetSession, clearPendingInteractions, type BotSession } from '../utils/sessionManager';
 // C9 (2026-11-15) : le moteur lit le glossaire bilingue via le POINTEUR — la
@@ -205,7 +205,9 @@ export default function AITutorView({
   // Phases A+B bundle : précharge les bases du tuteur (fetch) au montage — le
   // re-rendu à l'arrivée des données ré-active la recherche dans les leçons et
   // les opuscules + la porte KEO-104 sans toucher au flux du chat.
-  useBasesTuteurPrechargees();
+  // PATCH beta-rc2 Lot 2 : hook complet (erreur + retry) pour la bannière
+  // dégradée explicite — jamais un faux « لم أجد » quand une base manque.
+  const { pretes: basesPretes, erreur: erreurBases, reessayer: reessayerBases } = useBasesTuteur();
 
   // C9 (2026-11-15) : porte d'entrée bilingue du chat — le glossaire FR/AR
   // (143 paires ancrées) est chargé EN DYNAMIQUE puis déposé au moteur. Tant
@@ -580,6 +582,30 @@ export default function AITutorView({
     /* Hauteur : la vue REMPLIT son conteneur (feuille plein écran sur téléphone,
        carte 88vh sur écran large) sans double bordure ni barre de titre redondante. */
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#ffffff] font-sans sm:rounded-2xl sm:border sm:border-[#e2dabf]/70 sm:shadow-sm">
+      {/* PATCH beta-rc2 Lot 2 — Base(s) tuteur indisponible(s) : état dégradé
+          explicite + nouvelle tentative (jamais de faux « لم أجد »). */}
+      {erreurBases && !basesPretes && (
+        <div
+          role="alert"
+          data-testid="tutor-bases-degraded"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-300/70 bg-amber-50 px-3 py-2.5 sm:px-5 dark:border-amber-500/40 dark:bg-amber-950/30"
+        >
+          <p className="min-w-0 text-xs font-bold text-amber-950 sm:text-sm dark:text-amber-100">
+            قاعدة المعرفة غير متاحة حالياً
+            <span className="mt-0.5 block text-xs font-semibold text-amber-800/80 dark:text-amber-200/80">
+              {erreurBases}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={reessayerBases}
+            data-testid="tutor-bases-retry"
+            className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3.5 text-xs font-extrabold text-white transition-colors hover:bg-amber-700 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+          >
+            <span>إعادة المحاولة</span>
+          </button>
+        </div>
+      )}
       {/* Utility Bar (Search + Export + Clear) — shown ONLY once a real conversation starts */}
       {hasConversation && (
         <div className="flex shrink-0 items-center gap-1.5 border-b border-[#e2dabf]/60 bg-[#fff9ed]/80 px-2.5 py-1.5 sm:gap-2 sm:px-4 sm:py-2">

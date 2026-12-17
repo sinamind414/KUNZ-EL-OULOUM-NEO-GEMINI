@@ -434,7 +434,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
         questions: [
           {
             id: 'observe_gene_protein',
-            verbAr: 'حلل',
+            verbAr: 'لاحظ',
             promptAr: 'ماذا تلاحظ بين المورثات والبروتينات؟',
             answerType: 'short_text',
             validationMode: 'keywords',
@@ -1704,19 +1704,19 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
         steps: [
           { id: 'fix', labelAr: 'تثبيت CO₂ على مركب 5 كربون (RuBP) بوساطة إنزيم Rubisco', expectedOrder: 1 },
           { id: 'pga', labelAr: 'تشكل 3-PGA (حمض فوسفوغليسريك)', expectedOrder: 2 },
-          { id: 'red', labelAr: 'اختزال 3-PGA إلى APG (تريوزات فوسفاتية) بوساطة ATP و NADPH', expectedOrder: 3 },
+          { id: 'red', labelAr: 'فسفرة وإرجاع APG إلى TP (PGAL / تريوز فوسفات) بتدخل ATP و NADPH,H⁺', expectedOrder: 3 },
           { id: 'regen', labelAr: 'تجديد RuBP وبناء جزيئات عضوية (غلوكوز)', expectedOrder: 4 },
         ],
         summaryPromptAr: 'اشرح دور نواتج المرحلة الكيميوضوئية في الحلقة.',
         summaryKeywords: ['ATP', 'NADPH', 'الاختزال'],
-        summaryAr: 'تزود المرحلة الكيميوضوئية الحلقة بـ ATP للطاقة و NADPH لقدرة الإرجاع: تثبيت ثم اختزال ثم تجديد المستقبل.',
+        summaryAr: 'تزود المرحلة الكيميوضوئية الحلقة بـ ATP للطاقة و NADPH لقدرة الإرجاع: تثبيت ثم إرجاع ثم تجديد المستقبل.',
       },
       {
         type: 'TEXT_AND_PRODUCE',
         objective: 'حفظ الحصيلة الطاقوية للحلقة الكالفنية.',
         content: 'لكل 3 جزيئات CO₂ مثبتة في حلقة كالفن، تستهلك الخلية [____] جزيئات ATP و [____] جزيئات NADPH لتكوين جزيء APG (تريوز فوسفاتي) واحد قابل لبناء الجزيئات العضوية.',
         popups: {
-          'APG': 'غليسيرين ألدهيد 3 فوسفات: تريوز فوسفاتية ناتجة عن اختزال 3-PGA، تبنى منها السكريات وتجدد منها RuBP.',
+          'APG': 'غليسيرين ألدهيد 3 فوسفات: تريوز فوسفاتية ناتجة عن فسفرة وإرجاع 3-PGA (PGAL)، تبنى منها السكريات وتجدد منها RuBP.',
         },
         microTest: {
           prompt: 'أكمل: 3 CO₂ تحتاج 9 ATP و ______ NADPH.',
@@ -1953,7 +1953,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
         ],
         summaryPromptAr: 'اشرح لماذا تدل التجربة على صحة النظرية الكيمياؤسموزية.',
         summaryKeywords: ['تدرج', 'ATP', 'الكرية المذنبة'],
-        summaryAr: 'بغياب كل مكونات السلسلة التنفسية، يكفي تدرج H⁺ مع الكرية المذنبة لتركيب ATP: دليل أن التدرج هو الوسيط الطاقوي الوحيد.',
+        summaryAr: 'بغياب كل مكونات السلسلة التنفسية، تُثبت التجربة أن طاقة تدرج H⁺ تُستخدم بواسطة الكرية المذنبة (ATP-synthase) لفسفرة ADP + Pi في وجود غشاء سليم: التدرج البروتوني هو مصدر الطاقة.',
       },
       {
         type: 'TEXT_AND_PRODUCE',
@@ -3306,7 +3306,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
           altAr: 'تمثيلات مختلفة للحمض الأميني ألانين : الصيغة العامة، المجموعة الأمينية والمجموعة الكربوكسيلية والجذر R.',
           captionAr:
             'الوثيقة 1 : الصيغة العامة للحمض الأميني — مجموعة أمينية (-NH₂) ومجموعة كربوكسيلية (-COOH) على نفس ذرة الكربون، مع الجذر R.',
-          secondaryAssetSrc: '/assets/images/schemas/domaine1_proteines/schema_66_gamma_globulin_electrophoresis_modern.svg',
+          secondaryAssetSrc: '/assets/images/schemas/domaine1_proteines/schema_ala_electrophoresis_ph.svg',
           secondaryAltAr: 'جهاز الهجرة الكهربائية : شريط فصل، محلول منظم ذو pH محدد، ومهبط ومصعد.',
           secondaryCaptionAr:
             'الوثيقة 2 : وُضعت قطرة من محلول Ala في منتصف شريط الهجرة الكهربائية عند pH = 2، ثم أُعيدت التجربة عند pH = 6 وعند pH = 12. النتيجة : هجرة نحو المهبط عند 2، لا هجرة عند 6، هجرة نحو المصعد عند 12.',
@@ -3325,7 +3325,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
           },
           {
             id: 'phi_deduire_charge',
-            verbAr: 'فسر',
+            verbAr: 'استنتج',
             promptAr:
               'ماذا تستنتج عن شحنة Ala في كل وسط؟ (تذكّر : الجسيم المشحون ينجذب نحو القطب المعاكس لشحنته).',
             answerType: 'short_text',
@@ -3358,7 +3358,7 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
           'بناء منهجية ثابتة من 5 خطوات للإجابة على أي سؤال بكالوريا حول الهجرة الكهربائية للأحماض الأمينية أو الببتيدات.',
         promptAr:
           'رتّب خطوات المنهجية التي تقودك من معطيات التمرين إلى تحديد اتجاه الهجرة.',
-        assetSrc: '/assets/images/schemas/domaine1_proteines/schema_66_gamma_globulin_electrophoresis_modern.svg',
+        assetSrc: '/assets/images/schemas/domaine1_proteines/schema_ala_electrophoresis_ph.svg',
         altAr: 'شريط الهجرة الكهربائية مع المهبط والمصعد والمحلول المنظم.',
         steps: [
           { id: 'lire_ph', labelAr: 'أقرأ pH المحلول المنظم المستعمل في جهاز الهجرة الكهربائية', expectedOrder: 1 },
@@ -3390,8 +3390,8 @@ export const ACTIVE_LESSONS: Record<string, ActiveLesson> = {
           {
             id: 'groupement',
             labelAr: 'حالة المجموعتين الوظيفيتين',
-            leftExpected: ['NH3+', 'المجموعة الأمينية', 'تكتسب بروتون'],
-            rightExpected: ['COO-', 'المجموعة الكربوكسيلية', 'تحرر بروتون'],
+            leftExpected: ['NH₃⁺', 'NH3+', 'COOH', 'المجموعة الأمينية', 'المجموعة الكربوكسيلية', 'تكتسب بروتون'],
+            rightExpected: ['NH₂', 'NH2', 'COO⁻', 'COO-', 'المجموعة الأمينية', 'المجموعة الكربوكسيلية', 'تحرر بروتون'],
           },
           {
             id: 'sens_migration',

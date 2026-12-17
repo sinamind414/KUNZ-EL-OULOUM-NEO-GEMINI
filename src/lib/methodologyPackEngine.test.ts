@@ -19,13 +19,13 @@ import {
   type CapacitorKunzKeystorePlugin,
 } from './keystoreCryptoLayer';
 
-test('splits methodology content into 5 modular units, every unit strictly under 1 MB', () => {
-  assert.equal(METHODOLOGY_UNIT_DESCRIPTORS.length, 5);
+test('splits methodology content into 4 modular units, every unit strictly under 1 MB', () => {
+  assert.equal(METHODOLOGY_UNIT_DESCRIPTORS.length, 4);
 
   const freeUnits = METHODOLOGY_UNIT_DESCRIPTORS.filter((u) => u.isFreeTier);
   const premiumUnits = METHODOLOGY_UNIT_DESCRIPTORS.filter((u) => !u.isFreeTier);
   assert.equal(freeUnits.length, 2);
-  assert.equal(premiumUnits.length, 3);
+  assert.equal(premiumUnits.length, 2);
 
   for (const desc of METHODOLOGY_UNIT_DESCRIPTORS) {
     assert.equal(isValidMethodologyUnitId(desc.id), true);

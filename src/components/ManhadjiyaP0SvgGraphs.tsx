@@ -445,7 +445,7 @@ function renderP0Body(id: P0CustomGraphId) {
       return (
         <>
           <text x="320" y="24" textAnchor="middle" className="fill-stone-900 text-[12px] font-extrabold dark:fill-white">
-            تسجيل أوسيلوسكوب للكمون الغشائي بعد تنبيه فعّال (شاهد مقابل سمّ TTX)
+            تسجيل راسم الاهتزاز المهبطي للكمون الغشائي بعد تنبيه فعّال (شاهد مقابل سمّ TTX)
           </text>
           {/* Left trace: Control PA */}
           <rect x="30" y="42" width="275" height="175" rx="10" className="fill-slate-950 stroke-slate-700" />
@@ -530,7 +530,7 @@ function renderP0Body(id: P0CustomGraphId) {
       return (
         <>
           <text x="320" y="20" textAnchor="middle" className="fill-stone-900 text-[11.5px] font-extrabold dark:fill-white">
-            الوثيقة (1) · تسجيلات أوسيلوسكوب في عصبونات مشبك الدوبامين (ع3 GABA · ع5 دوبامين · ع6 بعد مشبكي)
+            الوثيقة (1) · تسجيلات راسم الاهتزاز المهبطي في عصبونات مشبك الدوبامين (ع3 GABA · ع5 دوبامين · ع6 بعد مشبكي)
           </text>
           {cols.map((col) => (
             <g key={col.title}>
@@ -557,6 +557,181 @@ function renderP0Body(id: P0CustomGraphId) {
               ))}
             </g>
           ))}
+        </>
+      );
+    }
+
+    /* 10b. MORPHINE PAIN SYNAPSE (SPINAL CORD): CONTROL VS + MORPHINE */
+    case 'morphine_pain_synapse': {
+      const renderPanel = (cfg: {
+        x: number;
+        title: string;
+        accent: string;
+        panelClass: string;
+        caArrows: number;
+        caLabel: string;
+        vesicleXs: number[];
+        spDots: Array<[number, number]>;
+        spikeXs: number[];
+        spikeAmp: number;
+        traceLabel: string;
+        bottomLabel: string;
+        showMorphine?: boolean;
+      }) => {
+        const { x } = cfg;
+        const cx = x + 146;
+        const baselineY = 210;
+        const spikePath = cfg.spikeXs
+          .map((sx) => {
+            const px = x + sx;
+            return `L ${px} ${baselineY} L ${px + 3} ${baselineY - cfg.spikeAmp} L ${px + 6} ${baselineY + 3} L ${px + 9} ${baselineY}`;
+          })
+          .join(' ');
+        return (
+          <g key={cfg.title}>
+            <rect x={x} y="26" width="292" height="212" rx="12" className={cfg.panelClass} />
+            <text x={cx} y="45" textAnchor="middle" direction="rtl" fill={cfg.accent} className="text-[10.5px] font-extrabold">
+              {cfg.title}
+            </text>
+
+            {/* Presynaptic pain neuron terminal */}
+            <rect x={x + 58} y="52" width="176" height="44" rx="11" className="fill-slate-900 stroke-slate-700" />
+            <text x={cx} y="67" textAnchor="middle" direction="rtl" fill="#E2E8F0" className="text-[9px] font-extrabold">
+              النهاية قبل المشبكية
+            </text>
+            <text x={x + 96} y="84" textAnchor="middle" direction="ltr" fill={cfg.showMorphine ? '#94A3B8' : '#38BDF8'} className="text-[9px] font-extrabold">
+              {cfg.caLabel}
+            </text>
+            {cfg.vesicleXs.map((vx) => (
+              <circle key={vx} cx={x + vx} cy="82" r="4.6" fill="#F59E0B" stroke="#92400E" strokeWidth="1" />
+            ))}
+            {[82, 100, 118].map((chx) => (
+              <rect
+                key={chx}
+                x={x + chx}
+                y="91"
+                width="9"
+                height="8"
+                rx="2.5"
+                fill={cfg.showMorphine ? '#64748B' : '#38BDF8'}
+              />
+            ))}
+            {[86, 104, 122].slice(0, cfg.caArrows).map((ax) => (
+              <line
+                key={ax}
+                x1={x + ax + 3}
+                y1="122"
+                x2={x + ax + 3}
+                y2="102"
+                stroke={cfg.showMorphine ? '#94A3B8' : '#0EA5E9'}
+                strokeWidth={cfg.showMorphine ? 1.8 : 2.4}
+                strokeDasharray={cfg.showMorphine ? '3 3' : undefined}
+                markerEnd={`url(#p0-arrow-${id})`}
+              />
+            ))}
+
+            {/* Morphine fixed on presynaptic receptors */}
+            {cfg.showMorphine && (
+              <>
+                <text x={x + 22} y="84" textAnchor="start" direction="rtl" className="fill-violet-700 text-[8.5px] font-extrabold dark:fill-violet-300">
+                  مورفين
+                </text>
+                <circle cx={x + 68} cy="94" r="5" fill="#7C3AED" stroke="#DDD6FE" strokeWidth="1.2" />
+              </>
+            )}
+
+            {/* Synaptic cleft & Substance P release */}
+            <text x={x + 30} y="112" textAnchor="start" direction="rtl" className="fill-stone-500 text-[8px] font-bold dark:fill-slate-400">
+              الشق المشبكي
+            </text>
+            {cfg.spDots.map(([dx, dy], i) => (
+              <circle key={i} cx={x + dx} cy={dy} r="3.2" fill="#F59E0B" />
+            ))}
+            <text x={x + 232} y="131" textAnchor="end" direction="rtl" className="fill-amber-700 text-[8.5px] font-extrabold dark:fill-amber-300">
+              المادة P
+            </text>
+
+            {/* Postsynaptic ascending neuron towards the brain */}
+            <rect x={x + 34} y="138" width="224" height="30" rx="8" className="fill-amber-100/85 stroke-amber-500/70 dark:fill-amber-500/20 dark:stroke-amber-500/60" />
+            {[80, 120, 160, 200].map((rx) => (
+              <path
+                key={rx}
+                d={`M ${x + rx} 138 L ${x + rx} 132 M ${x + rx - 4} 134 L ${x + rx} 138 L ${x + rx + 4} 134`}
+                fill="none"
+                stroke={cfg.showMorphine ? '#B45309' : '#D97706'}
+                strokeWidth="1.7"
+              />
+            ))}
+            <text x={cx} y="157" textAnchor="middle" direction="rtl" className="fill-stone-900 text-[9.5px] font-extrabold dark:fill-amber-100">
+              العصبون الصاعد (بعد مشبكي)
+            </text>
+
+            {/* Action potential trace on ascending neuron */}
+            <rect x={x + 34} y="176" width="224" height="42" rx="8" fill="#020617" stroke="#334155" />
+            <text x={cx} y="189" textAnchor="middle" direction="rtl" fill={cfg.accent} className="text-[8px] font-extrabold">
+              {cfg.traceLabel}
+            </text>
+            <path
+              d={`M ${x + 42} ${baselineY} ${spikePath} L ${x + 250} ${baselineY}`}
+              fill="none"
+              stroke={cfg.accent}
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x={cx} y="232" textAnchor="middle" direction="rtl" className="fill-stone-700 text-[8.5px] font-bold dark:fill-slate-300">
+              {cfg.bottomLabel}
+            </text>
+          </g>
+        );
+      };
+
+      return (
+        <>
+          <text x="320" y="18" textAnchor="middle" direction="rtl" className="fill-stone-900 text-[11.5px] font-extrabold dark:fill-white">
+            الوثيقة (1) · المشبك النخاعي للألم: حالة الشاهد مقابل حالة + مورفين
+          </text>
+          {renderPanel({
+            x: 20,
+            title: 'الشاهد (بدون مورفين)',
+            accent: '#38BDF8',
+            panelClass: 'fill-sky-50/70 stroke-sky-300 dark:fill-slate-900 dark:stroke-sky-700/50',
+            caArrows: 3,
+            caLabel: 'Ca²⁺ ↑',
+            vesicleXs: [152, 170, 188, 206, 224],
+            spDots: [
+              [158, 108],
+              [172, 118],
+              [186, 105],
+              [201, 116],
+              [216, 107],
+              [228, 121],
+              [164, 127],
+              [193, 126],
+            ],
+            spikeXs: [60, 108, 156, 204],
+            spikeAmp: 15,
+            traceLabel: 'تواترات عالية لكمونات العمل نحو الدماغ',
+            bottomLabel: 'تدفّق Ca²⁺ مرتفع ← إطراح كبير للمادة P',
+          })}
+          {renderPanel({
+            x: 328,
+            title: '+ مورفين (حقن نخاعي)',
+            accent: '#F59E0B',
+            panelClass: 'fill-amber-50/70 stroke-amber-300 dark:fill-slate-900 dark:stroke-amber-600/50',
+            caArrows: 1,
+            caLabel: 'Ca²⁺ ↓',
+            vesicleXs: [160],
+            spDots: [
+              [172, 110],
+              [189, 120],
+            ],
+            spikeXs: [92],
+            spikeAmp: 6,
+            traceLabel: 'تواترات منخفضة لكمونات العمل نحو الدماغ',
+            bottomLabel: 'تدفّق Ca²⁺ منخفض ← إطراح ضعيف للمادة P',
+            showMorphine: true,
+          })}
         </>
       );
     }

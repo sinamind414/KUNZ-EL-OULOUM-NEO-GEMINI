@@ -6,8 +6,6 @@ import {
   DIAGNOSTIC_CASE_PKD_PARTS,
   LAB_ACTIVE_READING_EXERCISES,
 } from '../data/activeReadingExercises.ts';
-import { DOCUMENT_ANALYSIS_EXERCISES } from '../data/documentAnalysisExercises.ts';
-import { DOCUMENT_PRACTICE_CONTEXTS } from '../data/documentPracticeContexts.ts';
 import {
   CRITICAL_DISTINCTIONS,
   DOCUMENT_PROTOCOLS,
@@ -46,7 +44,6 @@ export type MethodologyUnitId =
   | 'methodo-core-verbs'
   | 'methodo-mastery-vault'
   | 'methodo-doc-analysis'
-  | 'methodo-doc-contexts'
   | 'methodo-silver-drills';
 
 export interface MethodologyUnitDescriptor {
@@ -72,7 +69,6 @@ export const METHODOLOGY_UNIT_IDS: readonly MethodologyUnitId[] = [
   'methodo-core-verbs',
   'methodo-mastery-vault',
   'methodo-doc-analysis',
-  'methodo-doc-contexts',
   'methodo-silver-drills',
 ] as const;
 
@@ -107,27 +103,17 @@ export const METHODOLOGY_UNIT_DESCRIPTORS: ReadonlyArray<MethodologyUnitDescript
     id: 'methodo-doc-analysis',
     order: 3,
     titleAr: 'الوحدة المنهجية 3 · تحليل الوثائق والقراءة النشطة',
-    subtitleAr: 'تمارين تحليل المنحنيات والجداول وحالات القراءة النشطة التفاعلية',
+    subtitleAr: 'حالات القراءة النشطة التفاعلية وحالات التشخيص الموجّه PKD',
     isFreeTier: false,
     itemCount:
-      DOCUMENT_ANALYSIS_EXERCISES.length +
       LAB_ACTIVE_READING_EXERCISES.length +
       DIAGNOSTIC_CASE_PKD_PARTS.length,
     endpoint: '/api/packs/methodology/methodo-doc-analysis',
   },
   {
-    id: 'methodo-doc-contexts',
-    order: 4,
-    titleAr: 'الوحدة المنهجية 4 · سياقات ومواضيع تطبيقية للباك',
-    subtitleAr: 'سياقات تمارين بكالوريا أصيلة لتدريب الربط والاستدلال العلمي',
-    isFreeTier: false,
-    itemCount: DOCUMENT_PRACTICE_CONTEXTS.length,
-    endpoint: '/api/packs/methodology/methodo-doc-contexts',
-  },
-  {
     id: 'methodo-silver-drills',
-    order: 5,
-    titleAr: 'الوحدة المنهجية 5 · الدليل الفضي والتمارين المحلولة',
+    order: 4,
+    titleAr: 'الوحدة المنهجية 4 · الدليل الفضي والتمارين المحلولة',
     subtitleAr: 'الأفعال المركّبة، الهياكل النموذجية، والمواضيع المحلولة للشعبة',
     isFreeTier: false,
     itemCount:
@@ -201,21 +187,8 @@ export function buildMethodologyUnitPayload(
         isFreeTier: desc.isFreeTier,
         itemCount: desc.itemCount,
         data: {
-          documentAnalysisExercises: DOCUMENT_ANALYSIS_EXERCISES,
           activeReadingExercises: LAB_ACTIVE_READING_EXERCISES,
           diagnosticCaseParts: DIAGNOSTIC_CASE_PKD_PARTS,
-        },
-      };
-
-    case 'methodo-doc-contexts':
-      return {
-        schemaVersion: METHODOLOGY_PACK_SCHEMA_VERSION,
-        unitId,
-        titleAr: desc.titleAr,
-        isFreeTier: desc.isFreeTier,
-        itemCount: desc.itemCount,
-        data: {
-          documentPracticeContexts: DOCUMENT_PRACTICE_CONTEXTS,
         },
       };
 

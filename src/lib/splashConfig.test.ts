@@ -78,6 +78,8 @@ describe('getSplashCanvasPalette & asset path', () => {
     assert.equal(light.bgTop, '#FAFAF9');
     assert.equal(dark.bgTop, '#020617');
     assert.notEqual(light.dnaStrandA, dark.dnaStrandA);
-    assert.ok(SPLASH_LOGO_SRC.startsWith('/assets/coach-sina/'));
+    // PATCH beta-rc2 Lot 5 : copie canonique unique de l'icône (l'ancien
+    // /assets/coach-sina/app-icon.png était un doublon MD5 supprimé).
+    assert.equal(SPLASH_LOGO_SRC, '/icons/icon-512.png');
   });
 });

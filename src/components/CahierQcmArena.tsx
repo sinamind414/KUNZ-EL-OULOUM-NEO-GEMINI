@@ -145,6 +145,7 @@ export function CahierQcmArena({
   const [comboCount, setComboCount] = useState(0);
   const [lastXpEarned, setLastXpEarned] = useState<number | null>(null);
   const [wrongEncouragementAr, setWrongEncouragementAr] = useState<string | null>(null);
+  const [brokenDiagramIds, setBrokenDiagramIds] = useState<Record<number, boolean>>({});
   const tts = useArabicVoiceOver();
 
   const allowedDomainUnits = useMemo(
@@ -643,21 +644,68 @@ export function CahierQcmArena({
             {current.question}
           </h2>
 
-          {/* Synced Scientific Reference Plate */}
+          {/* Scientific Diagram (diagramUrl) OR Synced Reference Plate fallback */}
           <div className="mt-3">
-            {(() => {
-              const plateUnit = mapOfficialUnitToPlateUnit(current.unitId);
-              const quizPlate = getTaalamItemPlate(`qcm_${current.id}`, plateUnit);
-              return (
-                <CompactPlateStrip
-                  plate={quizPlate.plate}
-                  extraPlates={quizPlate.extraPlates}
-                  labelAr="الوثيقة العلمية المرجعية للوحدة"
-                  compact
-                  testId="taalam-quiz-plate"
+            {current.diagramUrl && !brokenDiagramIds[current.id] ? (
+              <figure
+                data-testid="qcm-diagram-figure"
+                className="overflow-hidden rounded-xl border border-stone-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-950"
+              >
+                <img
+                  src={current.diagramUrl}
+                  alt={`شكل علمي توضيحي لسؤال ${current.notion}: ${current.question}`}
+                  loading="lazy"
+                  decoding="async"
+                  data-testid="qcm-diagram-img"
+                  onError={() =>
+                    setBrokenDiagramIds((prev) => ({
+                      ...prev,
+                      [current.id]: true,
+                    }))
+                  }
+                  className="mx-auto max-h-[320px] w-auto max-w-full rounded-lg object-contain"
                 />
-              );
-            })()}
+                <figcaption className="mt-1.5 text-center text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                  الوثيقة العلمية المرافقة · {current.notion}
+                </figcaption>
+              </figure>
+            ) : current.diagramUrl && brokenDiagramIds[current.id] ? (
+              <div
+                data-testid="qcm-diagram-fallback"
+                role="img"
+                aria-label={`تعذّر تحميل الشكل العلمي لسؤال ${current.notion}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs font-bold text-stone-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300"
+              >
+                <span>تعذّر تحميل الشكل العلمي المرافق لهذا السؤال.</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBrokenDiagramIds((prev) => {
+                      const next = { ...prev };
+                      delete next[current.id];
+                      return next;
+                    })
+                  }
+                  className="min-h-[30px] cursor-pointer rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-extrabold text-stone-700 hover:border-teal-500 hover:text-teal-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  إعادة المحاولة
+                </button>
+              </div>
+            ) : (
+              (() => {
+                const plateUnit = mapOfficialUnitToPlateUnit(current.unitId);
+                const quizPlate = getTaalamItemPlate(`qcm_${current.id}`, plateUnit);
+                return (
+                  <CompactPlateStrip
+                    plate={quizPlate.plate}
+                    extraPlates={quizPlate.extraPlates}
+                    labelAr="الوثيقة العلمية المرجعية للوحدة"
+                    compact
+                    testId="taalam-quiz-plate"
+                  />
+                );
+              })()
+            )}
           </div>
 
           {/* 4 Answer Choices */}

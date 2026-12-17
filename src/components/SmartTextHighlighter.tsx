@@ -669,13 +669,6 @@ export function SmartTextHighlighter({
             </p>
           )}
 
-          {/* Accompanying Scientific Curve & Zoomable Official Plate */}
-          <ManhadjiyaVisualDocumentCard
-            bundle={getHighlighterPassageVisual(selectedPassageId, customMode)}
-            compact
-            testId="smart-highlighter-visual-doc"
-          />
-
           {/* Interactive Tokenized Highlightable BAC Passage */}
           <div
             ref={passageContainerRef}
@@ -791,6 +784,13 @@ export function SmartTextHighlighter({
               );
             })}
           </div>
+
+          {/* Accompanying Scientific Curve & Zoomable Official Plate */}
+          <ManhadjiyaVisualDocumentCard
+            bundle={getHighlighterPassageVisual(selectedPassageId, customMode)}
+            compact
+            testId="smart-highlighter-visual-doc"
+          />
 
           {/* Extracted Summary Strip & Direct Transfer to MethodologyDraftPanel */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">

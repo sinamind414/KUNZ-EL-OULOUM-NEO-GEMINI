@@ -4,7 +4,7 @@
 
 export type SplashTheme = 'light' | 'dark';
 
-export const SPLASH_LOGO_SRC = '/assets/coach-sina/app-icon.png';
+export const SPLASH_LOGO_SRC = '/icons/icon-512.png';
 
 export const SPLASH_STORAGE_KEY = 'kunz_splash_seen_v1';
 

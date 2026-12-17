@@ -5,8 +5,8 @@ export const COACH_SINA_BRAND_AR = 'كوتش سينا';
 
 export const COACH_SINA_ICONS = {
   /** Main app icon (512x512, Arabic "كوتش سينا" emerald ribbon) */
-  appIcon: '/assets/coach-sina/app-icon.png',
-  appIconUi: '/assets/coach-sina/app-icon-ui.png',
+  appIcon: '/icons/icon-512.png',
+  appIconUi: '/icons/icon-192.png',
   /** Coach Sina portrait with lightbulb & SVT bubble */
   coachAvatar: '/assets/coach-sina/coach-avatar.png',
   coachAvatarUi: '/assets/coach-sina/coach-avatar-ui.png',

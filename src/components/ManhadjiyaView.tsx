@@ -32,6 +32,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { ScientificTextPenaltyWorkshop } from './ScientificTextPenaltyWorkshop';
+import { ManhadjiyaCoreLoop } from './ManhadjiyaCoreLoop';
+import { FontSizeStepper } from './FontSizeStepper';
+import type { FontScaleLevel } from '../lib/fontScaleMode';
 import {
   ZeroIllusionTrainerModal,
   type ZeroIllusionModalMode,
@@ -52,6 +55,7 @@ import {
   computeRadarAverageScore,
   decomposeBacInstruction,
   evaluateTwoLayerAnswer,
+  hasRecordedSession,
   type ChecklistId,
   type DrillPayload,
   type RoadmapDay,
@@ -226,6 +230,27 @@ const ExperimentalTechniquesLabPanel = lazy(() =>
     default: m.ExperimentalTechniquesLabPanel,
   })),
 );
+// Advanced resources drawer — category 2 (exercise banks) and category 3 (recall)
+const SilverSeriesCasesPanel = lazy(() =>
+  import('./SilverSeriesCasesPanel').then((m) => ({
+    default: m.SilverSeriesCasesPanel,
+  })),
+);
+const TextbookAlignmentPanel = lazy(() =>
+  import('./TextbookAlignmentPanel').then((m) => ({
+    default: m.TextbookAlignmentPanel,
+  })),
+);
+const ActiveScientificCasePanel = lazy(() =>
+  import('./ActiveScientificCasePanel').then((m) => ({
+    default: m.ActiveScientificCasePanel,
+  })),
+);
+const SpacedRecallArena = lazy(() =>
+  import('./SpacedRecallArena').then((m) => ({
+    default: m.SpacedRecallArena,
+  })),
+);
 
 interface ManhadjiyaViewProps {
   state: UserMethodoState;
@@ -253,6 +278,9 @@ interface ManhadjiyaViewProps {
   initialShowExpLab?: boolean;
   onOpenLessons?: () => void;
   onOpenJourJSimulator?: () => void;
+  /** Passe 2 — taille de police persistante (barre de lecture أ- / أ+). */
+  fontScaleLevel?: FontScaleLevel;
+  onStepFontScale?: (delta: 1 | -1) => void;
 }
 
 const HUB_CARD_ICONS: Record<ManhadjiyaHubCardDef['id'], typeof Scissors> = {
@@ -324,6 +352,8 @@ export function ManhadjiyaView({
   initialShowExpLab = false,
   onOpenLessons,
   onOpenJourJSimulator,
+  fontScaleLevel,
+  onStepFontScale,
 }: ManhadjiyaViewProps) {
   const [localScope, setLocalScope] = useState<ProgramPhaseScope>(phaseScope);
   const rawScope = onChangePhaseScope ? phaseScope : localScope;
@@ -350,6 +380,11 @@ export function ManhadjiyaView({
     }),
   );
   const [showScopeDrawer, setShowScopeDrawer] = useState(false);
+  // Advanced resources drawer (all secondary panels, 3 categories, one at a time)
+  const [showAdvancedResources, setShowAdvancedResources] = useState(false);
+  const [advancedCategory, setAdvancedCategory] = useState<
+    'guide' | 'banks' | 'lab'
+  >('guide');
 
   // Guide (دليل المنهجية) internal tabs
   const [activeGuideTab, setActiveGuideTab] = useState<MethodologyLibraryTabId>(
@@ -700,11 +735,15 @@ export function ManhadjiyaView({
     );
   };
 
-  const radarAvg = computeRadarAverageScore(state.radar_scores);
+  // PATCH beta-rc2 Lot 4 — Cohérence Jour 1 avec TakadoumiView : sur un profil
+  // vierge (aucune session), les scores d'amorçage (25–30 %) ne sont PAS des
+  // mesures — l'état non mesuré s'affiche « لم تُقَس بعد », jamais un % fictif.
+  const hasSession = hasRecordedSession(state);
+  const radarAvg = hasSession ? computeRadarAverageScore(state.radar_scores) : 0;
   const weakestChecklist = useMemo(() => {
     return CHECKLISTS.reduce((weakest, chk) => {
-      const score = state.radar_scores[chk.id] ?? 30;
-      const weakestScore = state.radar_scores[weakest.id] ?? 30;
+      const score = state.radar_scores[chk.id] ?? 0;
+      const weakestScore = state.radar_scores[weakest.id] ?? 0;
       return score < weakestScore ? chk : weakest;
     }, CHECKLISTS[0]);
   }, [state.radar_scores]);
@@ -761,7 +800,9 @@ export function ManhadjiyaView({
       detectedChecklistId: decomposed.detected_checklist.id,
       weakestSkillId: weakest?.id ?? weakestChecklist.id,
       weakestSkillLabelAr: weakest?.labelAr ?? weakestChecklist.title_ar,
-      weakestSkillScorePct: weakest?.scorePct ?? (state.radar_scores[weakestChecklist.id] ?? 30),
+      weakestSkillScorePct: hasSession
+        ? (weakest?.scorePct ?? (state.radar_scores[weakestChecklist.id] ?? 0))
+        : undefined,
       lastVerdict,
       lastScoreLabelAr:
         activeTool === 'evaluate'
@@ -862,21 +903,31 @@ export function ManhadjiyaView({
             </p>
           </div>
 
-          <button
-            type="button"
-            data-testid="manhadjiya-toggle-scope-btn"
-            aria-expanded={showScopeDrawer}
-            onClick={() => setShowScopeDrawer((v) => !v)}
-            className="inline-flex min-h-[34px] max-w-[68%] cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 sm:max-w-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <span className="truncate sm:max-w-[260px]">
-              {getScopeBadgeLabelAr(activeScope)}
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 transition-transform ${showScopeDrawer ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="manhadjiya-open-advanced-resources"
+              onClick={() => setShowAdvancedResources(true)}
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-extrabold text-stone-600 transition-colors hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              مصادر متقدمة
+            </button>
+            <button
+              type="button"
+              data-testid="manhadjiya-toggle-scope-btn"
+              aria-expanded={showScopeDrawer}
+              onClick={() => setShowScopeDrawer((v) => !v)}
+              className="inline-flex min-h-[34px] max-w-[68%] cursor-pointer items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 sm:max-w-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <span className="truncate sm:max-w-[260px]">
+                {getScopeBadgeLabelAr(activeScope)}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 transition-transform ${showScopeDrawer ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </div>
       ) : (
         <div
@@ -898,24 +949,37 @@ export function ManhadjiyaView({
             </h1>
           </div>
 
-          {showScopeToggle && (
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              data-testid="manhadjiya-toggle-scope-btn"
-              aria-expanded={showScopeDrawer}
-              title={getScopeBadgeLabelAr(activeScope)}
-              onClick={() => setShowScopeDrawer((v) => !v)}
-              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-[11px] font-extrabold text-stone-700 transition-colors hover:bg-stone-100 sm:px-2.5 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              data-testid="manhadjiya-open-advanced-resources"
+              onClick={() => setShowAdvancedResources(true)}
+              title="مصادر متقدمة"
+              className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-extrabold text-stone-600 transition-colors hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             >
-              <span className="max-w-[96px] truncate sm:max-w-[220px]">
-                {getScopeBadgeLabelAr(activeScope)}
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform ${showScopeDrawer ? 'rotate-180' : ''}`}
-                aria-hidden="true"
-              />
+              <Library className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">مصادر متقدمة</span>
             </button>
-          )}
+
+            {showScopeToggle && (
+              <button
+                type="button"
+                data-testid="manhadjiya-toggle-scope-btn"
+                aria-expanded={showScopeDrawer}
+                title={getScopeBadgeLabelAr(activeScope)}
+                onClick={() => setShowScopeDrawer((v) => !v)}
+                className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-stone-200 bg-stone-50 px-2 py-1 text-xs font-extrabold text-stone-700 transition-colors hover:bg-stone-100 sm:px-2.5 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <span className="max-w-[96px] truncate sm:max-w-[220px]">
+                  {getScopeBadgeLabelAr(activeScope)}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${showScopeDrawer ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -951,6 +1015,17 @@ export function ManhadjiyaView({
           aria-label="قائمة أدوات المنهجية"
           className="space-y-3"
         >
+          {/* THE ONE PRIMARY LOOP: 8 skills × 3 steps (Règle 1 min → Exercice → Auto-évaluation) */}
+          <ManhadjiyaCoreLoop />
+
+          <details
+            data-testid="manhadjiya-hub-more-tools"
+            className="rounded-2xl border border-stone-200 bg-white/70 p-3 dark:border-slate-800 dark:bg-slate-900/60"
+          >
+            <summary className="cursor-pointer list-none text-xs font-extrabold text-stone-700 dark:text-slate-200">
+              أدوات إضافية (اختيارية)
+            </summary>
+            <div className="mt-3 space-y-3">
           {/* Slim 100-Day Plan Progress Bar + Today's Action */}
           <div
             data-night-owl-card="true"
@@ -958,7 +1033,7 @@ export function ManhadjiyaView({
           >
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-extrabold text-teal-800 dark:text-teal-300">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-extrabold text-teal-800 dark:text-teal-300">
                   <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     خطة 100 يوم · اليوم {todayDay.day}/{TOTAL_BAC_DAYS}
@@ -983,7 +1058,7 @@ export function ManhadjiyaView({
                       }}
                     />
                   </div>
-                  <span className="text-[11px] font-bold text-stone-500 tabular-nums dark:text-slate-400">
+                  <span className="text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400">
                     {state.completed_days.length}/{TOTAL_BAC_DAYS}
                   </span>
                 </div>
@@ -1033,7 +1108,7 @@ export function ManhadjiyaView({
                     >
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
-                    <span className={`text-[11px] font-extrabold ${accent.badge}`}>
+                    <span className={`text-xs font-extrabold ${accent.badge}`}>
                       {card.badgeAr}
                     </span>
                   </div>
@@ -1056,7 +1131,7 @@ export function ManhadjiyaView({
             data-testid="manhadjiya-secondary-strip"
             className="rounded-2xl border border-stone-200/90 bg-stone-50/75 p-3 dark:border-slate-800 dark:bg-slate-900/60"
           >
-            <p className="mb-2 text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
+            <p className="mb-2 text-xs font-extrabold text-stone-500 dark:text-slate-400">
               أدوات ومراجع سريعة
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -1152,6 +1227,8 @@ export function ManhadjiyaView({
               )}
             </div>
           </div>
+            </div>
+          </details>
         </section>
       )}
 
@@ -1357,7 +1434,7 @@ export function ManhadjiyaView({
                   {decomposed.detected_verbs.map((clause, idx) => (
                     <span
                       key={`${clause.verb_id}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-white px-2 py-0.5 text-[11px] font-extrabold text-stone-800 dark:border-teal-500/35 dark:bg-slate-900 dark:text-slate-200"
+                      className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-white px-2 py-0.5 text-xs font-extrabold text-stone-800 dark:border-teal-500/35 dark:bg-slate-900 dark:text-slate-200"
                     >
                       {decomposed.is_dual_consigne && (
                         <span className="text-teal-700 dark:text-teal-400">
@@ -1365,7 +1442,7 @@ export function ManhadjiyaView({
                         </span>
                       )}
                       <span>{clause.verb_ar}</span>
-                      <span className="text-[10px] font-bold text-stone-500 dark:text-slate-400">
+                      <span className="text-xs font-bold text-stone-500 dark:text-slate-400">
                         ({clause.category_ar})
                       </span>
                     </span>
@@ -1378,7 +1455,7 @@ export function ManhadjiyaView({
                   data-testid="decomposer-doc-exploited-toggle"
                   className="space-y-1.5 rounded-lg border border-amber-300/80 bg-amber-50/75 p-2.5 dark:border-amber-500/35 dark:bg-amber-950/25"
                 >
-                  <p className="text-[11px] font-extrabold text-amber-950 dark:text-amber-200">
+                  <p className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
                     فعل متلوّن حسب السياق: هل سَبق استغلال الوثيقة في تعليمة سابقة؟
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1386,7 +1463,7 @@ export function ManhadjiyaView({
                       type="button"
                       data-testid="decomposer-doc-new-btn"
                       onClick={() => setDocAlreadyExploited(false)}
-                      className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-extrabold transition-colors ${
                         !docAlreadyExploited
                           ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                           : 'border-amber-300 bg-white text-stone-700 hover:bg-amber-100/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
@@ -1398,7 +1475,7 @@ export function ManhadjiyaView({
                       type="button"
                       data-testid="decomposer-doc-exploited-btn"
                       onClick={() => setDocAlreadyExploited(true)}
-                      className={`cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition-colors ${
+                      className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-extrabold transition-colors ${
                         docAlreadyExploited
                           ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                           : 'border-amber-300 bg-white text-stone-700 hover:bg-amber-100/60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
@@ -1413,7 +1490,7 @@ export function ManhadjiyaView({
               {decomposed.non_repetition_note_ar && (
                 <p
                   data-testid="decomposer-non-repetition-note"
-                  className="rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1.5 text-[11px] font-bold leading-relaxed text-teal-900 dark:border-teal-500/35 dark:bg-teal-950/35 dark:text-teal-200"
+                  className="rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1.5 text-xs font-bold leading-relaxed text-teal-900 dark:border-teal-500/35 dark:bg-teal-950/35 dark:text-teal-200"
                 >
                   {decomposed.non_repetition_note_ar}
                 </p>
@@ -1458,6 +1535,20 @@ export function ManhadjiyaView({
           aria-label="دليل المنهجية الشامل"
           className="space-y-3 rounded-2xl border border-stone-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900"
         >
+          {/* Passe 2 (Concept 3) — barre de lecture : أ- / أ+ (44 px, persistant) */}
+          {fontScaleLevel && onStepFontScale && (
+            <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-stone-600 dark:text-slate-300">
+                حجم الخط في القراءة
+              </span>
+              <FontSizeStepper
+                fontScaleLevel={fontScaleLevel}
+                onStepFontScale={onStepFontScale}
+                contextLabelAr="في شريط قراءة المنهجية"
+              />
+            </div>
+          )}
+
           {/* 3 Clean Primary Pillar Tabs */}
           <div
             role="tablist"
@@ -1499,7 +1590,7 @@ export function ManhadjiyaView({
                       {tab.titleAr}
                     </span>
                     <span
-                      className={`block truncate text-[10px] ${
+                      className={`block truncate text-xs ${
                         isSelected
                           ? 'text-teal-50/90 dark:text-slate-900/80'
                           : 'text-stone-500 dark:text-slate-400'
@@ -1550,7 +1641,7 @@ export function ManhadjiyaView({
                   type="button"
                   aria-expanded={showZeroImpasseAlert}
                   onClick={() => setShowZeroImpasseAlert((v) => !v)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-xs font-extrabold text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
                 >
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>تنبيه: صفر مقترحات</span>
@@ -1569,7 +1660,7 @@ export function ManhadjiyaView({
                   <p className="text-xs font-extrabold text-amber-950 dark:text-amber-100">
                     {ZERO_IMPASSE_PEDAGOGICAL_ALERT.titleAr}
                   </p>
-                  <p className="text-[11px] leading-relaxed font-semibold text-amber-950/90 dark:text-amber-100/85">
+                  <p className="text-xs leading-relaxed font-semibold text-amber-950/90 dark:text-amber-100/85">
                     {ZERO_IMPASSE_PEDAGOGICAL_ALERT.bodyAr}
                   </p>
                 </div>
@@ -1658,7 +1749,10 @@ export function ManhadjiyaView({
                 }
               >
                 {actionVerbsSubTab === 'silver_verbs' ? (
-                  <SilverMethodologyGuidePanel />
+                  <SilverMethodologyGuidePanel
+                    fontScaleLevel={fontScaleLevel}
+                    onStepFontScale={onStepFontScale}
+                  />
                 ) : actionVerbsSubTab === 'before_after_30' ? (
                   <BeforeAfterCardsPanel />
                 ) : actionVerbsSubTab === 'compass' ? (
@@ -1901,7 +1995,7 @@ export function ManhadjiyaView({
                 <span className="font-bold text-stone-600 tabular-nums dark:text-slate-300">
                   متوسط الرادار:{' '}
                   <strong className="text-teal-700 dark:text-teal-400">
-                    {radarAvg}%
+                    {hasSession ? `${radarAvg}%` : 'لم تُقَس بعد'}
                   </strong>
                 </span>
                 <span
@@ -1912,7 +2006,7 @@ export function ManhadjiyaView({
                 </span>
                 <span className="font-bold text-stone-600 tabular-nums dark:text-slate-300">
                   أضعف مهارة: {weakestChecklist.short_ar} (
-                  {state.radar_scores[weakestChecklist.id] ?? 30}%)
+                  {hasSession ? `${state.radar_scores[weakestChecklist.id] ?? 0}%` : 'لم تُقَس بعد'})
                 </span>
               </div>
 
@@ -1942,7 +2036,7 @@ export function ManhadjiyaView({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="manhadjiya-eval-preset-select"
-                      className="block text-[11px] font-extrabold text-stone-500 dark:text-slate-400"
+                      className="block text-xs font-extrabold text-stone-500 dark:text-slate-400"
                     >
                       اختر تمرين التصحيح الذكي ({LAB_EVALUATOR_PRESETS.length} تمريناً):
                     </label>
@@ -1993,7 +2087,7 @@ export function ManhadjiyaView({
                   {/* Anti-Auto-Illusion 15-Word Production Lock Strip */}
                   <div
                     data-testid="grader-production-lock-bar"
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] font-extrabold ${
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold ${
                       redPen.unlocked
                         ? 'border-emerald-300 bg-emerald-50/80 text-emerald-900 dark:border-emerald-500/35 dark:bg-emerald-950/35 dark:text-emerald-200'
                         : 'border-amber-300 bg-amber-50/80 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/35 dark:text-amber-200'
@@ -2094,7 +2188,7 @@ export function ManhadjiyaView({
                       aria-label="مراقب تسلسل أفعال المنهجية العلمية"
                       className="flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-200/90 bg-stone-50/90 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900/70"
                     >
-                      <span className="text-[10px] font-black text-stone-500 dark:text-slate-400">
+                      <span className="text-xs font-black text-stone-500 dark:text-slate-400">
                         تسلسل المنهجية:
                       </span>
                       {proactiveNudge.sequenceReport.stages.map((stage) => (
@@ -2102,7 +2196,7 @@ export function ManhadjiyaView({
                           key={stage.id}
                           data-testid={`sequence-stage-${stage.id}`}
                           data-status={stage.status}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-extrabold transition-colors ${
+                          className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-extrabold transition-colors ${
                             stage.status === 'done'
                               ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200'
                               : stage.status === 'skipped_alert'
@@ -2139,7 +2233,7 @@ export function ManhadjiyaView({
                         type="button"
                         data-testid="nudge-review-action-verb-btn"
                         onClick={() => setShowActionVerbHint((prev) => !prev)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-black text-white transition-colors hover:bg-amber-700 active:scale-95 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-black text-white transition-colors hover:bg-amber-700 active:scale-95 dark:bg-amber-400 dark:text-slate-950 dark:hover:bg-amber-300"
                       >
                         <span>راجع الفعل الإجرائي</span>
                       </button>
@@ -2158,7 +2252,7 @@ export function ManhadjiyaView({
                         <button
                           type="button"
                           onClick={() => setShowActionVerbHint(false)}
-                          className="cursor-pointer rounded-md px-1.5 py-0.5 text-[11px] font-extrabold text-teal-700 hover:bg-teal-100 dark:text-teal-300 dark:hover:bg-teal-900/50"
+                          className="cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-extrabold text-teal-700 hover:bg-teal-100 dark:text-teal-300 dark:hover:bg-teal-900/50"
                         >
                           إغلاق ✕
                         </button>
@@ -2171,7 +2265,7 @@ export function ManhadjiyaView({
                           <li key={step}>{step}</li>
                         ))}
                       </ul>
-                      <p className="rounded-lg border border-amber-300/80 bg-amber-50/90 px-2.5 py-1.5 text-[11px] font-extrabold text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200">
+                      <p className="rounded-lg border border-amber-300/80 bg-amber-50/90 px-2.5 py-1.5 text-xs font-extrabold text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/40 dark:text-amber-200">
                         ⚠️ فخ يجب تجنّبه: {actionVerbMethodoHint.trapToAvoidAr}
                       </p>
                     </div>
@@ -2292,7 +2386,7 @@ export function ManhadjiyaView({
                       setWorkshopMode('draft');
                       openTool('workshop');
                     }}
-                    className="cursor-pointer text-[11px] font-extrabold text-violet-700 hover:underline dark:text-violet-300"
+                    className="cursor-pointer text-xs font-extrabold text-violet-700 hover:underline dark:text-violet-300"
                   >
                     تحتاج مسوّدة منظّمة قبل الكتابة؟ افتح ورشة المسوّدة ←
                   </button>
@@ -2302,7 +2396,7 @@ export function ManhadjiyaView({
                 <div className="min-w-0 space-y-2.5 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 lg:col-span-6 dark:border-slate-800 dark:bg-slate-800/40">
                   <div
                     data-testid="grader-honest-disclaimer"
-                    className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed font-bold ${
+                    className={`rounded-xl border px-3 py-2 text-xs leading-relaxed font-bold ${
                       evaluation.is_paper_schema_mode
                         ? 'border-indigo-300 bg-indigo-50/85 text-indigo-950 dark:border-indigo-500/40 dark:bg-indigo-950/40 dark:text-indigo-200'
                         : 'border-amber-300/80 bg-amber-50/75 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/30 dark:text-amber-200'
@@ -2318,7 +2412,7 @@ export function ManhadjiyaView({
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="rounded-xl border border-stone-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                      <span className="block text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                      <span className="block text-xs font-bold text-stone-500 dark:text-slate-400">
                         تقدير القلم الأحمر (ONEC)
                       </span>
                       <span
@@ -2338,7 +2432,7 @@ export function ManhadjiyaView({
                     </div>
 
                     <div className="rounded-xl border border-stone-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900">
-                      <span className="block text-[11px] font-bold text-stone-500 dark:text-slate-400">
+                      <span className="block text-xs font-bold text-stone-500 dark:text-slate-400">
                         الكلمات المفتاحية المرصودة
                       </span>
                       <span
@@ -2359,14 +2453,14 @@ export function ManhadjiyaView({
                     data-testid="grader-redpen-keywords"
                     className="rounded-xl border border-stone-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900"
                   >
-                    <p className="mb-1.5 text-[11px] font-black text-stone-600 dark:text-slate-300">
+                    <p className="mb-1.5 text-xs font-black text-stone-600 dark:text-slate-300">
                       🖍️ القلم الأحمر (ONEC) (الموجودة بالأخضر · الناقصة بالأحمر):
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {redPen.foundKeywords.map((kw) => (
                         <span
                           key={`found-${kw}`}
-                          className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200"
+                          className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-extrabold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200"
                         >
                           ✓ {kw}
                         </span>
@@ -2374,7 +2468,7 @@ export function ManhadjiyaView({
                       {redPen.missingKeywords.map((kw) => (
                         <span
                           key={`miss-${kw}`}
-                          className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-rose-700 dark:border-rose-500/35 dark:bg-rose-950/35 dark:text-rose-200"
+                          className="rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-extrabold text-rose-700 dark:border-rose-500/35 dark:bg-rose-950/35 dark:text-rose-200"
                         >
                           ✗ {kw}
                         </span>
@@ -2426,7 +2520,7 @@ export function ManhadjiyaView({
                         <span className="text-xs font-extrabold text-teal-900 dark:text-teal-200">
                           شبكة تدريبية مستوحاة من معايير البكالوريا (ONEC) — التحقق الذاتي
                         </span>
-                        <span className="text-[11px] font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
+                        <span className="text-xs font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
                           {
                             evaluation.official_indicators.filter(
                               (ind) => checkedIndicators[ind.id],
@@ -2450,7 +2544,7 @@ export function ManhadjiyaView({
                                   [ind.id]: !prev[ind.id],
                                 }))
                               }
-                              className={`flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-right text-[11px] leading-relaxed transition-colors ${
+                              className={`flex w-full cursor-pointer items-start justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-right text-xs leading-relaxed transition-colors ${
                                 checked
                                   ? 'border-emerald-300 bg-emerald-50/75 text-emerald-950 dark:border-emerald-500/40 dark:bg-emerald-950/35 dark:text-emerald-100'
                                   : 'border-stone-200 bg-stone-50/70 text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -2472,7 +2566,7 @@ export function ManhadjiyaView({
                                   {ind.label_ar}
                                 </span>
                               </span>
-                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-teal-800 dark:bg-slate-900 dark:text-teal-300">
+                              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-xs font-extrabold text-teal-800 dark:bg-slate-900 dark:text-teal-300">
                                 {ind.points_hint_ar}
                               </span>
                             </button>
@@ -2553,7 +2647,7 @@ export function ManhadjiyaView({
                     <span>{tab.labelAr}</span>
                     {tab.id === 'draft' && draftItemCount > 0 && (
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
                           selected
                             ? 'bg-white/20 text-white dark:bg-slate-950/20 dark:text-slate-950'
                             : 'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-300'
@@ -2669,6 +2763,128 @@ export function ManhadjiyaView({
             />
           </Suspense>
         </section>
+      )}
+
+      {/* ====================================================================
+       * ADVANCED RESOURCES DRAWER — every secondary panel, 3 categories.
+       * Never deletes anything: each existing panel is rendered unchanged.
+       * ================================================================== */}
+      {showAdvancedResources && (
+        <div
+          data-testid="manhadjiya-advanced-resources-overlay"
+          className="fixed inset-0 z-[80] flex flex-col bg-slate-950/55 backdrop-blur-[2px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setShowAdvancedResources(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="مصادر متقدمة"
+            data-testid="manhadjiya-advanced-resources-drawer"
+            className="mx-auto flex h-full w-full max-w-5xl flex-col overflow-hidden bg-[#FAFAF9] shadow-2xl dark:bg-slate-950"
+          >
+            <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+              <h2 className="text-sm font-extrabold text-stone-950 dark:text-white">
+                مصادر متقدمة
+              </h2>
+              <button
+                type="button"
+                data-testid="manhadjiya-advanced-back-to-loop"
+                onClick={() => setShowAdvancedResources(false)}
+                className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+              >
+                <span dir="rtl">→ العودة إلى التدريب السريع</span>
+              </button>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="أقسام المصادر المتقدمة"
+              className="flex gap-1.5 overflow-x-auto border-b border-stone-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900"
+            >
+              {(
+                [
+                  { id: 'guide' as const, labelAr: 'الدليل الشامل والـ 26 فعلاً' },
+                  { id: 'banks' as const, labelAr: 'بنوك التمارين ومواضيع الباك' },
+                  { id: 'lab' as const, labelAr: 'المختبر والمراجع الإضافية' },
+                ]
+              ).map((cat) => {
+                const active = advancedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-testid={`manhadjiya-advanced-category-${cat.id}`}
+                    onClick={() => setAdvancedCategory(cat.id)}
+                    className={`min-h-[38px] shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                      active
+                        ? 'bg-teal-700 text-white dark:bg-teal-500 dark:text-slate-950'
+                        : 'text-stone-700 hover:bg-stone-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {cat.labelAr}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+              <Suspense
+                fallback={
+                  <WorkspaceChunkFallback labelAr="جاري فتح المصادر المتقدمة..." />
+                }
+              >
+                {advancedCategory === 'guide' && (
+                  <div className="space-y-3">
+                    <SilverMethodologyGuidePanel
+                      fontScaleLevel={fontScaleLevel}
+                      onStepFontScale={onStepFontScale}
+                    />
+                    <ManhadjiyaExercisesPanel
+                      initialTab="methodo23"
+                      phaseScope={activeScope}
+                      levelId={levelId}
+                      onChangeLevel={onChangeLevel}
+                    />
+                  </div>
+                )}
+
+                {advancedCategory === 'banks' && (
+                  <div className="space-y-3">
+                    <SilverSeriesCasesPanel phaseScope={activeScope} />
+                    <ManhadjiyaBooksTreasurePanel
+                      activeDomainId={activeScope.domainId}
+                      onTryConsigneInDecomposer={(consigne) => {
+                        setInstructionText(consigne);
+                        setDocAlreadyExploited(false);
+                        setShowAdvancedResources(false);
+                        openTool('decomposer');
+                      }}
+                    />
+                    <TextbookAlignmentPanel phaseScope={activeScope} />
+                    <ActiveScientificCasePanel />
+                  </div>
+                )}
+
+                {advancedCategory === 'lab' && (
+                  <div className="space-y-3">
+                    <MethodologyLabPanel
+                      state={state}
+                      onStartDay={onStartDay}
+                      onCommitLabResult={onCommitLabResult}
+                    />
+                    <MethodoMasteryVaultPanel />
+                    <OfficialBacGuidePanel />
+                    <SpacedRecallArena phaseScope={activeScope} />
+                  </div>
+                )}
+              </Suspense>
+            </div>
+          </div>
+        </div>
       )}
 
       <ZeroIllusionTrainerModal

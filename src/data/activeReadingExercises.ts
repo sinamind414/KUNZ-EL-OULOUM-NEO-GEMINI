@@ -265,7 +265,7 @@ export const LAB_ACTIVE_READING_EXERCISES: readonly ActiveReadingExercise[] = [
         id: 'step_compare',
         order: 2,
         titleAr: 'مقارنة pH > pHi والسلوك الحمضي',
-        hintAr: 'بيّن أن pH (7) > pHi (3.2) لذا يسلك سلوك حمض بفقدان بروتون H⁺ (تأين COO⁻).',
+        hintAr: 'بيّن أن pH (7) > pHi (3.22) لذا يسلك سلوك حمض بفقدان بروتون من المجموعة الأمينية (NH₃⁺ → NH₂) وتبقى المجموعة الكربوكسيلية COO⁻.',
         linkedSegmentIds: ['d1', 'c1'],
         requiredAny: ['اكبر من', 'حمض', 'حامض', 'بروتون', 'coo'],
       },

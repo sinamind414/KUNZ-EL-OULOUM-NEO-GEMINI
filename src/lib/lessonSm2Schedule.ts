@@ -15,12 +15,10 @@ import {
   type OptionsSm2,
   type QualiteSm2,
 } from './sm2';
-import {
-  CHAPTER_TO_OFFICIAL_UNIT_NUM,
-  type ProgramChapterId,
-} from './programPhases';
+import type { ProgramChapterId } from '../data/nationalProgramData';
+import { CHAPTER_TO_OFFICIAL_UNIT_NUM } from './programUnitMap';
 import type { FlashcardSm2Record } from './curriculumEngine';
-import { CAHIER_FLASHCARDS } from './cahierCorpus';
+import { getFlashcardIdsForUnit } from './cahierMeta';
 
 export const LESSON_SM2_STORAGE_KEY = 'kunz_lesson_sm2_v1';
 
@@ -109,9 +107,7 @@ function deriveEtatFromUnitFlashcards(
   const officialUnitNum = CHAPTER_TO_OFFICIAL_UNIT_NUM[chapterId];
   if (!officialUnitNum) return null;
 
-  const unitCardIds = new Set(
-    CAHIER_FLASHCARDS.filter((c) => c.unitId === officialUnitNum).map((c) => c.id),
-  );
+  const unitCardIds = new Set(getFlashcardIdsForUnit(officialUnitNum));
 
   let earliestDueRecord: FlashcardSm2Record | null = null;
   let earliestDueAt = Infinity;

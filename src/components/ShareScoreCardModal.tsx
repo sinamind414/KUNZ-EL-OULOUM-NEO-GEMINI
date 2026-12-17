@@ -1,5 +1,5 @@
 // src/components/ShareScoreCardModal.tsx
-// "شارك إنجازك" — Generates a crisp 1080x1920 Story PNG card for Instagram, TikTok & WhatsApp
+// "شارك إنجازك" — Generates a crisp 1080x1920 Story PNG card for Instagram & WhatsApp
 // with student's streak, estimated BAC grade (/20), BAC rank, wilaya rank & countdown,
 // featuring a celebratory radial particle burst & card shimmer on successful export.
 
@@ -188,7 +188,7 @@ export function ShareScoreCardModal({
                 شارك إنجازك · بطاقة ستوري جاهزة للنشر
               </h2>
               <p className="text-[11px] font-medium text-stone-500 dark:text-slate-400">
-                صورة 9:16 لـ Instagram وTikTok وWhatsApp تعرض سلسلتك ومعدّلك ورتبتك
+                صورة 9:16 لـ Instagram وWhatsApp تعرض سلسلتك ومعدّلك ورتبتك
               </p>
             </div>
           </div>

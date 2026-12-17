@@ -257,7 +257,6 @@ export function MicroGameModal({
             </div>
           ) : (
             <>
-              <DrillVisualCard drillId={drill.drill_id} />
               {drill.type === 'context_hunter' ? (
                 <ContextHunterPlay drill={drill} onFinish={finishDrill} />
               ) : drill.type === 'connector_lego' ? (
@@ -366,6 +365,10 @@ function ContextHunterPlay({
               </button>
             );
           })}
+        </div>
+
+        <div className="mt-3">
+          <DrillVisualCard drillId={drill.drill_id} />
         </div>
 
         {lastDecode && (
@@ -514,6 +517,8 @@ function ConnectorLegoPlay({
         </button>
       </div>
 
+      <DrillVisualCard drillId={drill.drill_id} />
+
       {/* Assembled Slots */}
       {assembled.length > 0 && (
         <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 dark:border-emerald-500/30 dark:bg-emerald-500/10">
@@ -622,6 +627,8 @@ function CopyDoctorPlay({
           «{drill.student_copy_ar}»
         </div>
       </div>
+
+      <DrillVisualCard drillId={drill.drill_id} />
 
       <div className="space-y-2">
         <span className="block text-xs font-extrabold text-stone-700 dark:text-slate-300">
@@ -760,6 +767,10 @@ function DecisionSprintPlay({
           {item.prompt_ar}
         </p>
 
+        <div className="mt-3">
+          <DrillVisualCard drillId={drill.drill_id} />
+        </div>
+
         <div className="mt-4 space-y-2">
           {item.options.map((opt, oIdx) => {
             const isPicked = picked === oIdx;
@@ -862,6 +873,8 @@ function TaskDecomposerPlay({
           {drill.context_ar}
         </p>
       </div>
+
+      <DrillVisualCard drillId={drill.drill_id} />
 
       <div className="space-y-2">
         {drill.steps.map((st) => {
@@ -969,6 +982,8 @@ function SubjectPickerPlay({
       <p className="text-base font-extrabold text-stone-950 dark:text-white">
         {drill.prompt_ar}
       </p>
+
+      <DrillVisualCard drillId={drill.drill_id} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {([1, 2] as const).map((num) => {
@@ -1223,6 +1238,8 @@ function WeeklyBossPlay({
           </ul>
         </div>
       </div>
+
+      <DrillVisualCard drillId={drill.drill_id} />
 
       {/* 1 Rescue Lifeline: فكّكلي التعليمة */}
       <div className="flex flex-wrap gap-2">

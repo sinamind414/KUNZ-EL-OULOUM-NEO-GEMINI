@@ -7,7 +7,7 @@ export const OFFLINE_TTS_PACK_STATS = {
   bitrateKbps: 24,
   totalClips: 555,
   totalCatalogTexts: 731,
-  totalBytes: 45210301,
+  totalBytes: 36254557,
   categories: {
     welcome: 1,
     methodo: 23,

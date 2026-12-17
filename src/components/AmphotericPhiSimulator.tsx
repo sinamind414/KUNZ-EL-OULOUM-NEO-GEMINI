@@ -20,7 +20,8 @@ import {
  */
 function formatPhValue(value: number): string {
   if (!Number.isFinite(value)) return '—';
-  const oneDecimal = Math.round(value * 100) / 10;
+  // PATCH beta-rc2 Lot 6 : comparaison à 1 décimale réelle (et non *100/10).
+  const oneDecimal = Math.round(value * 10) / 10;
   return Math.abs(value - oneDecimal) < 1e-9 ? value.toFixed(1) : value.toFixed(2);
 }
 
@@ -189,7 +190,7 @@ export function AmphotericPhiSimulator() {
               >
                 <span className="text-rose-700 dark:text-rose-400">المصعد الموجب (+)</span>
                 <span className="text-stone-600 dark:text-slate-300">
-                  خط الانطلاق (0) · pH = {sim.pH.toFixed(1)}
+                  خط الانطلاق (0) · pH = {formatPhValue(sim.pH)}
                 </span>
                 <span className="text-sky-700 dark:text-sky-400">المهبط السالب (−)</span>
               </div>
@@ -417,7 +418,7 @@ export function AmphotericPhiSimulator() {
                 <div dir="ltr" className="flex items-center gap-3 font-mono text-sm font-extrabold tabular-nums">
                   <span className="text-teal-800 dark:text-teal-300">pHi = {challengeAa.pHi}</span>
                   <span className="text-stone-400">|</span>
-                  <span className="text-amber-800 dark:text-amber-300">pH = {currentChallenge.bufferPh.toFixed(1)}</span>
+                  <span className="text-amber-800 dark:text-amber-300">pH = {formatPhValue(currentChallenge.bufferPh)}</span>
                 </div>
               </div>
 

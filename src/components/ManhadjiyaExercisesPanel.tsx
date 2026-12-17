@@ -3,7 +3,7 @@
 // - Tab 1: 23 Active-Recall Methodology Q&A Exercises (think/write -> verify keywords -> reveal official model answer)
 // - Tab 2: 64 Spaced Recall 4-Stage BAC Exercises + Respiration Grave-Error Detector
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BookCheck,
   BookMarked,
@@ -41,6 +41,7 @@ import { SpacedRecallArena } from './SpacedRecallArena';
 import { ManhadjiyaVisualDocumentCard } from './ManhadjiyaVisualDocumentCard';
 import { getMethodoCahierVisual } from '../lib/manhadjiyaP1Visuals';
 import { TextbookAlignmentPanel } from './TextbookAlignmentPanel';
+import { MobileStickyPicker } from './MobileStickyPicker';
 import { ActiveScientificCasePanel } from './ActiveScientificCasePanel';
 import { HighlightableExerciseText } from './HighlightableExerciseText';
 import {
@@ -167,10 +168,29 @@ export function ManhadjiyaExercisesPanel({
     setRevealed(false);
   };
 
+  // Mobile (< 1024px): the desktop exercise index is hidden and a
+  // `MobileStickyPicker` sits right above the active-recall card.
+  const methodoDetailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToMethodoDetail = () => {
+    const top = methodoDetailRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
+  const handleSelectMethodoById = (id: string) => {
+    const idx = filteredExercises.findIndex((ex) => ex.id === id);
+    if (idx >= 0) selectExercise(idx);
+    scrollToMethodoDetail();
+  };
+  const handleMethodoSearchChange = (value: string) => {
+    setSearch(value);
+    setSelectedIdx(0);
+    setRevealed(false);
+  };
+
   return (
     <div
       data-testid="manhadjiya-exercises-panel"
-      className="min-w-0 max-w-full space-y-3 overflow-hidden rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900"
+      className="min-w-0 max-w-full space-y-3 overflow-x-clip rounded-2xl border border-stone-200 bg-white p-3.5 shadow-xs sm:p-4 dark:border-slate-800 dark:bg-slate-900"
     >
       {/* Header + 2-Tab Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-stone-100 pb-3 dark:border-slate-800">
@@ -187,7 +207,7 @@ export function ManhadjiyaExercisesPanel({
         <div
           role="tablist"
           aria-label="أقسام دفتر التمارين"
-          className="inline-flex max-w-full flex-wrap rounded-xl border border-stone-200 bg-stone-100 p-1 dark:border-slate-700 dark:bg-slate-800"
+          className="inline-flex max-w-full flex-nowrap overflow-x-auto rounded-xl border border-stone-200 bg-stone-100 p-1 lg:flex-wrap lg:overflow-visible dark:border-slate-700 dark:bg-slate-800"
         >
           <button
             type="button"
@@ -282,9 +302,28 @@ export function ManhadjiyaExercisesPanel({
 
       {/* TAB 1: 23 METHODOLOGY ACTIVE-RECALL EXERCISES */}
       {activeTab === 'methodo23' && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          {/* Right Rail (RTL): Searchable Exercise Index */}
-          <div className="min-w-0 space-y-2 lg:col-span-5">
+        <div className="space-y-3">
+          <MobileStickyPicker
+            items={filteredExercises.map((ex) => ({
+              id: ex.id,
+              shortLabel: ex.question,
+              prefix: `${ex.index}.`,
+              searchText: `${ex.reponse} ${ex.motsCles.join(' ')}`,
+            }))}
+            totalCount={allMethodoExercises.length}
+            selectedId={currentEx?.id ?? ''}
+            onSelect={handleSelectMethodoById}
+            ariaLabel="تمارين المنهجية"
+            testIdPrefix="methodo-ex"
+            searchValue={search}
+            onSearchChange={handleMethodoSearchChange}
+            searchPlaceholder="ابحث (مثلاً: فرضية، تحليل، نص علمي...)"
+            onNavigateToContent={scrollToMethodoDetail}
+          />
+
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          {/* Right Rail (RTL): Searchable Exercise Index (desktop only; mobile uses the sticky picker) */}
+          <div className="hidden min-w-0 space-y-2 lg:col-span-5 lg:block">
             <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-stone-500 tabular-nums dark:text-slate-400">
               <span data-testid="methodo-completed-counter">
                 تم التدريب: <strong className="text-teal-700 dark:text-teal-400">{completedIds.length}</strong> /{' '}
@@ -305,11 +344,7 @@ export function ManhadjiyaExercisesPanel({
                 id="methodo-ex-search"
                 type="search"
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setSelectedIdx(0);
-                  setRevealed(false);
-                }}
+                onChange={(e) => handleMethodoSearchChange(e.target.value)}
                 placeholder="ابحث (مثلاً: فرضية، تحليل، نص علمي...)"
                 className="min-h-[36px] w-full rounded-xl border border-stone-200 bg-stone-50 pr-8 pl-3 text-xs font-semibold text-stone-900 placeholder:text-stone-400 focus:border-teal-600 focus:bg-white dark:focus:bg-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
@@ -354,7 +389,10 @@ export function ManhadjiyaExercisesPanel({
             acceptedDroppableIds={['methodo23-draft-field']}
             onDropKeyword={(kw) => handleInsertMethodoKeyword(kw)}
           >
-          <div className="min-w-0 space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 sm:p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-800/40">
+          <div
+            ref={methodoDetailRef}
+            className="min-w-0 space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 sm:p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-800/40"
+          >
             {currentEx ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -580,6 +618,7 @@ export function ManhadjiyaExercisesPanel({
             )}
           </div>
           </KeywordDndProvider>
+          </div>
         </div>
       )}
 

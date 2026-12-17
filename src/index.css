@@ -68,6 +68,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --color-paper-mineral: #F6F8F7;
+  --color-surface: #FFFFFF;
+  --color-line: #E2E8F0;
+  --color-surface-soft: #F1F5F9;
+  --color-svt: #0F766E;
+  --color-svt-hover: #115E59;
+  --color-svt-soft: #F0FDFA;
+  --color-night: #0B1215;
+  --color-night-surface: #111C21;
+  --color-night-line: #1F2E35;
+  --color-night-text: #E6EEF0;
+  --color-night-svt: #2DD4BF;
+  --font-arabic: 'IBM Plex Sans Arabic', 'Tajawal', 'Noto Kufi Arabic', system-ui, sans-serif;
+  --font-latin: 'Inter', 'Work Sans', system-ui, sans-serif;
   --animate-capitaine-bounce-in: capitaine-bounce-in 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-capitaine-soft-bounce: capitaine-soft-bounce 2.2s ease-in-out infinite;
   --animate-capitaine-mobile-pulse: capitaine-mobile-pulse 2.6s ease-in-out infinite;
@@ -209,7 +223,26 @@
 
 @layer base {
   :root {
-    --font-sans: 'Noto Kufi Arabic', 'Work Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'IBM Plex Sans Arabic', 'Tajawal', 'Noto Kufi Arabic', 'Inter', 'Work Sans', system-ui, -apple-system, sans-serif;
+    color-scheme: light;
+    --app-paper: #F6F8F7;
+    --app-surface: #FFFFFF;
+    --app-line: #E2E8F0;
+    --app-soft: #F1F5F9;
+    --app-accent: #0F766E;
+    --app-accent-hover: #115E59;
+    --app-accent-soft: #F0FDFA;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    --app-paper: #0B1215;
+    --app-surface: #111C21;
+    --app-line: #1F2E35;
+    --app-soft: #142126;
+    --app-accent: #2DD4BF;
+    --app-accent-hover: #5EEAD4;
+    --app-accent-soft: #12302F;
   }
 
   html {
@@ -218,17 +251,56 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  html[data-font-scale="lg"] {
-    font-size: 17.5px;
+  /* Passe 2 — Confort visuel : 3 niveaux persistants (src/lib/fontScaleMode.ts)
+     عادي = 16px · كبير = 18px · كبير جداً = 21px (rem racine). */
+  html[data-font-scale="normal"] {
+    font-size: 16px;
   }
 
-  html[data-font-scale="xl"] {
-    font-size: 19px;
+  html[data-font-scale="large"] {
+    font-size: 18px;
+  }
+
+  html[data-font-scale="xlarge"] {
+    font-size: 21px;
   }
 
   body {
     font-feature-settings: "tnum" on;
     overflow-x: hidden;
+    background-color: var(--app-paper);
+    color: #17212B;
+    font-family: var(--font-sans);
+  }
+
+  .dark body {
+    color: #E6EEF0;
+  }
+
+  @media (max-width: 1023px) {
+    body {
+      font-size: 16px;
+      line-height: 1.85;
+    }
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+/* Focus rings and touch feedback share the restrained laboratory accent. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    transition-duration: 150ms;
   }
 }
 
@@ -697,7 +769,6 @@ html.dark .methodo-kw-glow-constraint {
     animation: none !important;
   }
 }
-
 
 
 

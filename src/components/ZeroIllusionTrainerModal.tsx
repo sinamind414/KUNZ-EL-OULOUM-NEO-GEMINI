@@ -169,17 +169,17 @@ export function ZeroIllusionTrainerModal({
                 </span>
               </div>
 
-              <ManhadjiyaVisualDocumentCard
-                bundle={getZeroIllusionVisual(duel.id)}
-                compact
-                testId="zero-duel-visual-doc"
-              />
-
               <div className="rounded-2xl border border-stone-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
                 <p className="text-xs leading-[1.9] font-bold text-stone-800 dark:text-slate-200">
                   {duel.scenarioAr}
                 </p>
               </div>
+
+              <ManhadjiyaVisualDocumentCard
+                bundle={getZeroIllusionVisual(duel.id)}
+                compact
+                testId="zero-duel-visual-doc"
+              />
 
               <div className="space-y-2">
                 {duel.options.map((opt) => {
@@ -272,12 +272,6 @@ export function ZeroIllusionTrainerModal({
                 </p>
               </div>
 
-              <ManhadjiyaVisualDocumentCard
-                bundle={getZeroIllusionVisual(chameleon.id)}
-                compact
-                testId="zero-chameleon-visual-doc"
-              />
-
               <div className="space-y-2 rounded-2xl border border-stone-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
                 <p className="leading-relaxed font-medium text-stone-700 dark:text-slate-300">
                   {chameleon.contextAr}
@@ -289,6 +283,12 @@ export function ZeroIllusionTrainerModal({
                   {chameleon.questionAr}
                 </p>
               </div>
+
+              <ManhadjiyaVisualDocumentCard
+                bundle={getZeroIllusionVisual(chameleon.id)}
+                compact
+                testId="zero-chameleon-visual-doc"
+              />
 
               <div className="space-y-2">
                 {chameleon.options.map((opt) => {

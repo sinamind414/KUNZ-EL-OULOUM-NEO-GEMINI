@@ -24,6 +24,17 @@ import {
   markSplashSeenInSession,
   shouldShowSplashOnBoot,
 } from '../lib/splashConfig';
+import {
+  applyFontScaleLevelToRoot,
+  loadFontScaleLevel,
+  saveFontScaleLevel,
+  stepFontScaleLevel,
+  type FontScaleLevel,
+} from '../lib/fontScaleMode';
+import {
+  loadStreakVisible,
+  saveStreakVisible,
+} from '../lib/streakVisibility';
 
 export function useFocusModes(theme: 'light' | 'dark') {
   const [nightOwlState, setNightOwlState] = useState<NightOwlState>(() =>
@@ -37,6 +48,13 @@ export function useFocusModes(theme: 'light' | 'dark') {
       search: typeof window !== 'undefined' ? window.location.search : '',
       sessionSeen: hasSeenSplashInSession(),
     }),
+  );
+  // Passe 2 — taille de police persistante (3 niveaux) + visibilité de la série.
+  const [fontScaleLevel, setFontScaleLevelState] = useState<FontScaleLevel>(
+    () => loadFontScaleLevel(),
+  );
+  const [streakVisible, setStreakVisibleState] = useState<boolean>(() =>
+    loadStreakVisible(),
   );
 
   // Sync theme class + Night Owl Focus Mode attributes immediately
@@ -68,6 +86,16 @@ export function useFocusModes(theme: 'light' | 'dark') {
     }
     saveAbsoluteFocusState(absoluteFocusState);
   }, [absoluteFocusState]);
+
+  // Passe 2 — sync data-font-scale + persist ; sync streak visibility + persist.
+  useEffect(() => {
+    applyFontScaleLevelToRoot(fontScaleLevel);
+    saveFontScaleLevel(fontScaleLevel);
+  }, [fontScaleLevel]);
+
+  useEffect(() => {
+    saveStreakVisible(streakVisible);
+  }, [streakVisible]);
 
   // Allow Escape key to exit Absolute Focus Mode cleanly
   useEffect(() => {
@@ -106,6 +134,18 @@ export function useFocusModes(theme: 'light' | 'dark') {
     setShowSplash(false);
   }, []);
 
+  const handleSetFontScaleLevel = useCallback((level: FontScaleLevel) => {
+    setFontScaleLevelState(level);
+  }, []);
+
+  const handleStepFontScale = useCallback((delta: 1 | -1) => {
+    setFontScaleLevelState((prev) => stepFontScaleLevel(prev, delta));
+  }, []);
+
+  const handleSetStreakVisible = useCallback((visible: boolean) => {
+    setStreakVisibleState(Boolean(visible));
+  }, []);
+
   const dismissSplash = useCallback(() => {
     setShowSplash(false);
   }, []);
@@ -114,6 +154,8 @@ export function useFocusModes(theme: 'light' | 'dark') {
     nightOwlState,
     absoluteFocusState,
     showSplash,
+    fontScaleLevel,
+    streakVisible,
     handleToggleNightOwl,
     handleExitNightOwl,
     handleToggleNightOwlWarmth,
@@ -121,5 +163,8 @@ export function useFocusModes(theme: 'light' | 'dark') {
     handleToggleAbsoluteFocus,
     handleSplashComplete,
     dismissSplash,
+    handleSetFontScaleLevel,
+    handleStepFontScale,
+    handleSetStreakVisible,
   };
 }

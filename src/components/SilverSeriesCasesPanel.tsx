@@ -2,7 +2,7 @@
 // Interactive BAC Type 1 / Type 2 / Type 3 Solved Case Studies from السلسلة الفضية
 // Supports chapter-scoped embedding (inside LessonsView Lens 3) and full-program filtering (inside ManhadjiyaExercisesPanel).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenCheck,
@@ -26,7 +26,7 @@ import BoutonMorchid from './BoutonMorchid';
 import { HighlightableExerciseText } from './HighlightableExerciseText';
 import { ManhadjiyaVisualDocumentCard } from './ManhadjiyaVisualDocumentCard';
 import { getSilverCaseVisual } from '../lib/manhadjiyaP1Visuals';
-
+import { MobileStickyPicker } from './MobileStickyPicker';
 import {
   DOMAIN_MAP,
   getAllowedChapterIds,
@@ -143,6 +143,19 @@ export function SilverSeriesCasesPanel({
     tts.stop();
   };
 
+  // Mobile (< 1024px): the desktop case rail is hidden and a `MobileStickyPicker`
+  // sits above the active case card.
+  const caseDetailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToCaseDetail = () => {
+    const top = caseDetailRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
+  const handleSelectCaseFromPicker = (id: string) => {
+    handleSelectCase(id);
+    scrollToCaseDetail();
+  };
+
   if (chapterId && cases.length === 0) {
     return null;
   }
@@ -248,10 +261,40 @@ export function SilverSeriesCasesPanel({
           لا توجد حالات مطابقة لهذه التصفية؛ اختر «كل التمارين» أو وحدة أخرى.
         </p>
       ) : (
-        <div className={compact ? 'space-y-3' : 'grid grid-cols-1 gap-3 lg:grid-cols-12'}>
-          {/* Case Selector Rail (Full mode only) */}
+        <div className={compact ? 'space-y-3' : 'space-y-3'}>
           {!compact && (
-            <div className="max-h-[420px] space-y-1.5 overflow-y-auto pl-1 lg:col-span-4">
+            <MobileStickyPicker
+              items={cases.map((c) => ({
+                id: c.id,
+                shortLabel: c.titleAr,
+                prefix: `ت${c.exerciseType}.`,
+                searchText: `${c.unitLabelAr} ${c.contextAr} ${c.keywordsAr.join(' ')}`,
+              }))}
+              selectedId={activeCase?.id ?? ''}
+              onSelect={handleSelectCaseFromPicker}
+              ariaLabel="حالات الباك المحلولة"
+              testIdPrefix="silver-case"
+              searchPlaceholder="ابحث في الحالات (مثلاً: مناعة، تنفس، جيولوجيا)..."
+              filters={[
+                { id: 'all', label: 'كل التمارين' },
+                { id: '1', label: 'ت1 (5 ن)' },
+                { id: '2', label: 'ت2 (7 ن)' },
+                { id: '3', label: 'ت3 (8 ن)' },
+              ]}
+              activeFilter={String(typeFilter)}
+              onFilterChange={(id) => {
+                setTypeFilter(id === 'all' ? 'all' : (Number(id) as 1 | 2 | 3));
+                setDraft('');
+                setRevealed(false);
+              }}
+              onNavigateToContent={scrollToCaseDetail}
+            />
+          )}
+
+          <div className={compact ? 'space-y-3' : 'grid grid-cols-1 gap-3 lg:grid-cols-12'}>
+            {/* Case Selector Rail (Full mode, desktop only) */}
+            {!compact && (
+              <div className="hidden max-h-[420px] space-y-1.5 overflow-y-auto pl-1 lg:col-span-4 lg:block">
               {cases.map((c) => {
                 const isSelected = c.id === activeCase?.id;
                 return (
@@ -281,6 +324,7 @@ export function SilverSeriesCasesPanel({
           {/* Active Case Card */}
           {activeCase && (
             <div
+              ref={caseDetailRef}
               className={`min-w-0 space-y-3 rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-800/40 ${
                 compact ? '' : 'lg:col-span-8'
               }`}
@@ -295,12 +339,6 @@ export function SilverSeriesCasesPanel({
               <h4 className="text-sm font-extrabold leading-relaxed text-stone-950 sm:text-base dark:text-white">
                 {activeCase.titleAr}
               </h4>
-
-              <ManhadjiyaVisualDocumentCard
-                bundle={getSilverCaseVisual(activeCase.id)}
-                compact={compact}
-                testId="silver-case-visual-doc"
-              />
 
               <div className="space-y-2 rounded-xl border border-stone-200 bg-white p-3 text-xs leading-[2.0] dark:border-slate-800 dark:bg-slate-900">
                 <HighlightableExerciseText
@@ -328,6 +366,12 @@ export function SilverSeriesCasesPanel({
                   />
                 </div>
               </div>
+
+              <ManhadjiyaVisualDocumentCard
+                bundle={getSilverCaseVisual(activeCase.id)}
+                compact={compact}
+                testId="silver-case-visual-doc"
+              />
 
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -493,6 +537,7 @@ export function SilverSeriesCasesPanel({
               )}
             </div>
           )}
+          </div>
         </div>
       )}
     </div>

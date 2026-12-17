@@ -23,7 +23,8 @@ export type ApkLicenseErrorCode =
   | 'OFFLINE_DEVICE_MISMATCH'
   | 'OFFLINE_LICENSE_EXPIRED'
   | 'BETA_LICENSE_EXPIRED'
-  | 'CRYPTO_UNAVAILABLE';
+  | 'CRYPTO_UNAVAILABLE'
+  | 'CRYPTO_UNSUPPORTED';
 
 export class ApkLicenseNetworkError extends Error {
   public readonly code: ApkLicenseErrorCode;

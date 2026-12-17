@@ -507,6 +507,83 @@ describe('3. Beta license security, explicit 2027-01-31 expiration, Ed25519 publ
     assert.equal(openCheck.apkSnapshot, null);
   });
 
+  it('PATCH beta-rc2 Lot 1: pure-JS Ed25519 fallback when SubtleCrypto throws NotSupportedError (old WebView)', async () => {
+    const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
+    const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const androidId = 'android-legacy-webview-7';
+    const devHash = await computeOfflineDeviceBindingHash(androidId);
+    const nowMs = Date.parse('2026-12-01T10:00:00Z');
+
+    const cert = signEd25519Token(
+      {
+        v: 1,
+        typ: 'kunz_apk_beta_license',
+        lid: 'beta_legacy_webview',
+        isBeta: true,
+        devHash,
+        domains: ['d1', 'd2', 'd3'],
+        iat: Math.floor(nowMs / 1000),
+        exp: Math.floor(BETA_ACCESS_EXPIRES_AT_MS / 1000),
+      },
+      privateKey,
+    );
+
+    const realSubtle = globalThis.crypto.subtle;
+    const notSupported = () => {
+      throw new DOMException('Ed25519 is not supported in this WebView', 'NotSupportedError');
+    };
+    const brokenSubtle = {
+      digest: (algorithm: string, data: BufferSource) => realSubtle.digest(algorithm, data),
+      importKey: async () => notSupported(),
+      verify: async () => notSupported(),
+    } as unknown as SubtleCrypto;
+
+    // Valid token must pass via the pure-JS fallback.
+    const fallbackRes = await verifyOfflineSignedLicenseToken({
+      certificate: cert,
+      publicKeyPem,
+      deviceId: androidId,
+      nowMs,
+      subtleOverride: brokenSubtle,
+    });
+    assert.equal(fallbackRes.valid, true);
+    assert.equal(fallbackRes.isBeta, true);
+
+    // Forged signature through the fallback stays OFFLINE_SIGNATURE_INVALID.
+    const [payloadPart] = cert.split('.');
+    const forgedRes = await verifyOfflineSignedLicenseToken({
+      certificate: `${payloadPart}.${Buffer.alloc(64, 7).toString('base64url')}`,
+      publicKeyPem,
+      deviceId: androidId,
+      nowMs,
+      subtleOverride: brokenSubtle,
+    });
+    assert.equal(forgedRes.valid, false);
+    assert.equal(forgedRes.code, 'OFFLINE_SIGNATURE_INVALID');
+
+    // Malformed (short) signature through the fallback stays OFFLINE_SIGNATURE_INVALID.
+    const shortRes = await verifyOfflineSignedLicenseToken({
+      certificate: `${payloadPart}.${Buffer.alloc(10, 3).toString('base64url')}`,
+      publicKeyPem,
+      deviceId: androidId,
+      nowMs,
+      subtleOverride: brokenSubtle,
+    });
+    assert.equal(shortRes.valid, false);
+    assert.equal(shortRes.code, 'OFFLINE_SIGNATURE_INVALID');
+
+    // Broken SPKI through the fallback is CRYPTO_UNSUPPORTED, not a signature failure.
+    const badPemRes = await verifyOfflineSignedLicenseToken({
+      certificate: cert,
+      publicKeyPem: '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----',
+      deviceId: androidId,
+      nowMs,
+      subtleOverride: brokenSubtle,
+    });
+    assert.equal(badPemRes.valid, false);
+    assert.equal(badPemRes.code, 'CRYPTO_UNSUPPORTED');
+  });
+
   it('rejects forged signatures, tampered payloads, wrong device IDs, missing exp, and private keys in client verifier', async () => {
     const keyPairA = crypto.generateKeyPairSync('ed25519');
     const keyPairB = crypto.generateKeyPairSync('ed25519');

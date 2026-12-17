@@ -5,7 +5,7 @@
 // 3) BAC Experimental Techniques Atlas (9 searchable lab techniques with voice-over)
 // 4) Exam-Day Strategy: Interactive Topic Chooser (5/7/8 weighted) + Study Diagnostics + 10-Day Plan
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -39,6 +39,7 @@ import {
 import { useArabicVoiceOver } from '../lib/arabicTts';
 import BoutonMorchid from './BoutonMorchid';
 import { ManhadjiyaVisualDocumentCard } from './ManhadjiyaVisualDocumentCard';
+import { MobileStickyPicker } from './MobileStickyPicker';
 import {
   getDocProtocolVisual,
   getEx1CraftVisual,
@@ -85,6 +86,31 @@ export function MethodoMasteryVaultPanel() {
   const [topic2, setTopic2] = useState<TopicConfidenceInput>(INITIAL_TOPIC_2);
   const [showDiagnostics, setShowDiagnostics] = useState<boolean>(true);
   const [showTenDayPlan, setShowTenDayPlan] = useState<boolean>(false);
+
+  // Mobile (< 1024px): the desktop card grids are hidden and each tab renders a
+  // `MobileStickyPicker` right above its detail panel; selecting an item scrolls
+  // the detail panel back to the top.
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToDetail = () => {
+    const top = detailRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
+
+  const handleSelectCraft = (id: string) => {
+    setSelectedCraftId(id);
+    scrollToDetail();
+  };
+
+  const handleSelectDoc = (id: string) => {
+    setSelectedDocId(id);
+    scrollToDetail();
+  };
+
+  const handleSelectTech = (id: string) => {
+    setSelectedTechId(id);
+    scrollToDetail();
+  };
 
   const selectedCraft = useMemo(
     () =>
@@ -135,7 +161,7 @@ export function MethodoMasteryVaultPanel() {
         <div
           role="tablist"
           aria-label="أقسام خزينة أسرار المنهجية والتقنيات"
-          className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+          className="flex w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0"
         >
           {(
             [
@@ -171,7 +197,7 @@ export function MethodoMasteryVaultPanel() {
                 aria-selected={active}
                 data-testid={`mastery-vault-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-extrabold whitespace-nowrap transition-colors ${
+                className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-extrabold whitespace-nowrap transition-colors ${
                   active
                     ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                     : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
@@ -190,7 +216,7 @@ export function MethodoMasteryVaultPanel() {
        * ================================================================== */}
       {activeTab === 'ex1' && (
         <div data-testid="mastery-vault-ex1-pane" className="space-y-3">
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="hidden grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid lg:grid-cols-5">
             {EX1_POINT_SAVING_CRAFTS.map((craft) => {
               const active = craft.id === selectedCraft.id;
               return (
@@ -217,7 +243,25 @@ export function MethodoMasteryVaultPanel() {
             })}
           </div>
 
-          <article className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <MobileStickyPicker
+            items={EX1_POINT_SAVING_CRAFTS.map((craft) => ({
+              id: craft.id,
+              shortLabel: craft.titleAr,
+              prefix: `0${craft.order}.`,
+              searchText: `${craft.subtitleAr} ${craft.goldenRulesAr.join(' ')}`,
+            }))}
+            selectedId={selectedCraft.id}
+            onSelect={handleSelectCraft}
+            onNavigateToContent={scrollToDetail}
+            ariaLabel="تكتيكات التمرين الأول"
+            testIdPrefix="vault-ex1"
+            searchPlaceholder="ابحث في تكتيكات التمرين الأول..."
+          />
+
+          <article
+            ref={detailRef}
+            className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
             <div className="flex flex-col gap-2 border-b border-stone-200 pb-3 sm:flex-row sm:items-start sm:justify-between dark:border-slate-800">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-teal-800 dark:text-teal-300">
@@ -330,7 +374,7 @@ export function MethodoMasteryVaultPanel() {
               </span>
             </div>
 
-            <div className="mb-3 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+            <div className="mb-3 hidden grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid">
               {DOCUMENT_PROTOCOLS.map((doc) => {
                 const active = doc.id === selectedDoc.id;
                 return (
@@ -355,7 +399,25 @@ export function MethodoMasteryVaultPanel() {
               })}
             </div>
 
-            <div className="space-y-3 border-t border-stone-200 pt-3 dark:border-slate-800">
+            <MobileStickyPicker
+              items={DOCUMENT_PROTOCOLS.map((doc) => ({
+                id: doc.id,
+                shortLabel: doc.shortLabelAr,
+                prefix: `0${doc.order}.`,
+                searchText: `${doc.docTypeAr} ${doc.whenUsedAr}`,
+              }))}
+              selectedId={selectedDoc.id}
+              onSelect={handleSelectDoc}
+              onNavigateToContent={scrollToDetail}
+              ariaLabel="بروتوكولات الوثائق"
+              testIdPrefix="vault-doc"
+              searchPlaceholder="ابحث في أصناف الوثائق..."
+            />
+
+            <div
+              ref={detailRef}
+              className="space-y-3 border-t border-stone-200 pt-3 dark:border-slate-800"
+            >
               <div>
                 <h5 className="text-sm font-extrabold text-stone-950 dark:text-white">
                   {selectedDoc.docTypeAr}
@@ -523,7 +585,7 @@ export function MethodoMasteryVaultPanel() {
        * ================================================================== */}
       {activeTab === 'techniques' && (
         <div data-testid="mastery-vault-techniques-pane" className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="hidden flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:flex">
             <div
               role="group"
               aria-label="تصفية التقنيات التجريبية حسب المجال"
@@ -575,6 +637,33 @@ export function MethodoMasteryVaultPanel() {
             </div>
           </div>
 
+          <MobileStickyPicker
+            items={filteredTechniques.map((tech) => ({
+              id: tech.id,
+              shortLabel: tech.nameAr,
+              prefix: `0${tech.order}.`,
+              searchText: `${tech.domainLabelAr} ${tech.nameFr} ${tech.principleAr}`,
+            }))}
+            totalCount={EXPERIMENTAL_TECHNIQUES.length}
+            selectedId={selectedTech.id}
+            onSelect={handleSelectTech}
+            onNavigateToContent={scrollToDetail}
+            ariaLabel="التقنيات التجريبية"
+            testIdPrefix="vault-tech"
+            searchValue={techQuery}
+            onSearchChange={setTechQuery}
+            searchPlaceholder="ابحث (مثلاً: ELISA، Patch، هجرة، طرد)..."
+            filters={[
+              { id: 'all', label: `الكل (${stats.techniques})` },
+              { id: 'immunology', label: 'مناعة (4)' },
+              { id: 'separation', label: 'فصل جزيئي (3)' },
+              { id: 'molecular', label: 'تتبع جزيئي (1)' },
+              { id: 'neuro', label: 'عصبي (1)' },
+            ]}
+            activeFilter={techDomain}
+            onFilterChange={(id) => setTechDomain(id as TechniqueDomain)}
+          />
+
           {filteredTechniques.length === 0 ? (
             <div className="rounded-xl border border-stone-200 bg-stone-50 p-6 text-center dark:border-slate-800 dark:bg-slate-900">
               <p className="text-sm font-bold text-stone-700 dark:text-slate-200">
@@ -595,7 +684,7 @@ export function MethodoMasteryVaultPanel() {
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
               <div
                 data-testid="vault-tech-list"
-                className="max-h-[420px] space-y-1 overflow-y-auto rounded-xl border border-stone-200 bg-stone-50/60 p-2 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900/60"
+                className="hidden max-h-[420px] space-y-1 overflow-y-auto rounded-xl border border-stone-200 bg-stone-50/60 p-2 lg:col-span-5 lg:block dark:border-slate-800 dark:bg-slate-900/60"
               >
                 {filteredTechniques.map((tech) => {
                   const isSelected = tech.id === selectedTech.id;
@@ -635,6 +724,7 @@ export function MethodoMasteryVaultPanel() {
               </div>
 
               <article
+                ref={detailRef}
                 data-testid="vault-tech-detail"
                 className="min-w-0 space-y-3 rounded-xl border border-stone-200 bg-white p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900"
               >

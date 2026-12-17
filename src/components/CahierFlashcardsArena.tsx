@@ -361,21 +361,6 @@ export function CahierFlashcardsArena({
             </span>
           </div>
 
-          {/* Synced Scientific Plate Strip */}
-          {(() => {
-            const plateUnit = mapOfficialUnitToPlateUnit(currentEntry.card.unitId);
-            const cardPlate = getTaalamItemPlate(currentEntry.card.id, plateUnit);
-            return (
-              <CompactPlateStrip
-                plate={cardPlate.plate}
-                extraPlates={cardPlate.extraPlates}
-                labelAr="الوثيقة العلمية المرافقة للوحدة"
-                compact
-                testId="taalam-flashcard-plate"
-              />
-            );
-          })()}
-
           {/* Tap-to-Flip Card Surface */}
           <button
             type="button"
@@ -432,6 +417,21 @@ export function CahierFlashcardsArena({
                 : 'اضغط في أي مكان لكشف الجواب ↻'}
             </span>
           </button>
+
+          {/* Synced Scientific Plate Strip (shown after the question/context) */}
+          {(() => {
+            const plateUnit = mapOfficialUnitToPlateUnit(currentEntry.card.unitId);
+            const cardPlate = getTaalamItemPlate(currentEntry.card.id, plateUnit);
+            return (
+              <CompactPlateStrip
+                plate={cardPlate.plate}
+                extraPlates={cardPlate.extraPlates}
+                labelAr="الوثيقة العلمية المرافقة للوحدة"
+                compact
+                testId="taalam-flashcard-plate"
+              />
+            );
+          })()}
 
           {/* Bottom Tactile Navigation + SM-2 Quality Grading Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2">

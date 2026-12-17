@@ -2,7 +2,7 @@
 // Interactive Official BAC 2017 Exam Construction Guide (ONEC) + Silver Series Reference Tables.
 // Clean, zero-pill-clutter, RTL-safe, mobile-responsive layout with persistent candidate checklist.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -28,6 +28,9 @@ import {
   SILVER_COMPARISON_TABLES,
   SILVER_INHIBITORS_MATRIX,
 } from '../data/silverSeriesEnrichment';
+import { MobileStickyPicker } from './MobileStickyPicker';
+
+const INHIBITORS_TABLE_ID = '__inhibitors__';
 
 type GuideSubTab = 'structure' | 'verbs' | 'checklist' | 'tables';
 
@@ -55,6 +58,24 @@ export function OfficialBacGuidePanel() {
   );
   const [showInhibitors, setShowInhibitors] = useState(false);
   const [checkedIds, setCheckedIds] = useState<string[]>(() => loadCheckedIds());
+
+  // Mobile (< 1024px): the desktop comparison-table buttons are hidden and a
+  // `MobileStickyPicker` selects the table (or the inhibitors matrix) above it.
+  const tablesDetailRef = useRef<HTMLDivElement | null>(null);
+  const scrollToTablesDetail = () => {
+    const top = tablesDetailRef.current?.getBoundingClientRect().top;
+    if (top === undefined) return;
+    window.scrollTo({ top: window.scrollY + top, behavior: 'smooth' });
+  };
+  const selectTableFromPicker = (id: string) => {
+    if (id === INHIBITORS_TABLE_ID) {
+      setShowInhibitors(true);
+    } else {
+      setShowInhibitors(false);
+      setSelectedTableId(id);
+    }
+    scrollToTablesDetail();
+  };
 
   useEffect(() => {
     try {
@@ -116,7 +137,7 @@ export function OfficialBacGuidePanel() {
         <div
           role="tablist"
           aria-label="أقسام دليل بناء الاختبار الرسمي"
-          className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+          className="flex w-full flex-nowrap gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-4 sm:overflow-visible sm:pb-0"
         >
           {(
             [
@@ -140,7 +161,7 @@ export function OfficialBacGuidePanel() {
                 aria-selected={active}
                 data-testid={`guide-subtab-${tab.id}`}
                 onClick={() => setSubTab(tab.id)}
-                className={`inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
+                className={`inline-flex min-h-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-extrabold whitespace-nowrap transition-colors ${
                   active
                     ? 'border-teal-700 bg-teal-700 text-white dark:border-teal-400 dark:bg-teal-500 dark:text-slate-950'
                     : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:hover:bg-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
@@ -484,7 +505,7 @@ export function OfficialBacGuidePanel() {
       {/* ==================== SUBTAB 4: GOLDEN COMPARISON TABLES & INHIBITORS ==================== */}
       {subTab === 'tables' && (
         <div className="space-y-3" data-testid="guide-panel-tables">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
             <div className="flex flex-wrap gap-1.5">
               {SILVER_COMPARISON_TABLES.map((tbl) => {
                 const active = !showInhibitors && tbl.id === activeTable?.id;
@@ -522,8 +543,33 @@ export function OfficialBacGuidePanel() {
             </div>
           </div>
 
+          <MobileStickyPicker
+            items={[
+              ...SILVER_COMPARISON_TABLES.map((tbl) => ({
+                id: tbl.id,
+                shortLabel: tbl.titleAr,
+                prefix: 'جدول.',
+                searchText: `${tbl.unitLabelAr} ${tbl.subtitleAr}`,
+              })),
+              {
+                id: INHIBITORS_TABLE_ID,
+                shortLabel: 'جدول المثبطات والسموم',
+                searchText: 'المثبطات المضادات الحيوية الأدوية السموم',
+              },
+            ]}
+            selectedId={showInhibitors ? INHIBITORS_TABLE_ID : (activeTable?.id ?? '')}
+            onSelect={selectTableFromPicker}
+            ariaLabel="الجداول المقارنة"
+            testIdPrefix="guide-tables"
+            searchPlaceholder="ابحث في الجداول (مثلاً: ADN، مناعة، تنفس)..."
+            onNavigateToContent={scrollToTablesDetail}
+          />
+
           {!showInhibitors && activeTable && (
-            <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <div
+              ref={tablesDetailRef}
+              className="min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60"
+            >
               <h4 className="text-sm font-extrabold text-stone-950 dark:text-white">
                 {activeTable.titleAr}
               </h4>
@@ -577,7 +623,10 @@ export function OfficialBacGuidePanel() {
           )}
 
           {showInhibitors && (
-            <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <div
+              ref={tablesDetailRef}
+              className="min-w-0 max-w-full overflow-hidden rounded-xl border border-stone-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950/60"
+            >
               <h4 className="text-sm font-extrabold text-stone-950 dark:text-white">
                 الدليل الشامل للمثبطات، المضادات الحيوية، والأدوية في البكالوريا
               </h4>

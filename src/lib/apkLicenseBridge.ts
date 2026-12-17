@@ -11,6 +11,11 @@ import {
   getClientDeviceId,
   setInMemoryEntitlementTokenFromBridge,
 } from './entitlementClient';
+import { verify as nobleEd25519Verify, hashes as nobleEd25519Hashes } from '@noble/ed25519';
+import { sha512 as nobleSha512 } from '@noble/hashes/sha2.js';
+
+// @noble/ed25519 v3: le hash SHA-512 doit être injecté explicitement.
+(nobleEd25519Hashes as { sha512?: unknown }).sha512 = nobleSha512;
 import {
   validateSubscriptionTokenOnServer,
   type SubscriptionState,
@@ -349,6 +354,25 @@ function spkiPemToDerBytes(pem: string): Uint8Array {
   return bytes;
 }
 
+/**
+ * PATCH beta-rc2 · Lot 1 — Extrait la clé publique Ed25519 brute (32 octets)
+ * depuis le DER SPKI (préfixe OID 1.3.101.112 : 30 2a 30 05 06 03 2b 65 70 03 21 00).
+ * Lève si le format ne correspond pas à une clé publique Ed25519 SPKI valide.
+ */
+const ED25519_SPKI_PREFIX = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00];
+
+function rawEd25519PublicKeyFromSpki(der: Uint8Array): Uint8Array {
+  if (der.length !== ED25519_SPKI_PREFIX.length + 32) {
+    throw new Error('SPKI Ed25519 inattendu (longueur)');
+  }
+  for (let i = 0; i < ED25519_SPKI_PREFIX.length; i += 1) {
+    if (der[i] !== ED25519_SPKI_PREFIX[i]) {
+      throw new Error('SPKI Ed25519 inattendu (préfixe OID)');
+    }
+  }
+  return der.slice(ED25519_SPKI_PREFIX.length);
+}
+
 function toStrictArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const buf = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buf).set(bytes);
@@ -457,17 +481,16 @@ export async function verifyOfflineSignedLicenseToken(input: {
   }
 
   const subtle = input.subtleOverride ?? globalThis.crypto?.subtle;
-  if (!subtle) {
-    return {
-      valid: false,
-      code: 'CRYPTO_UNAVAILABLE',
-      error: 'واجهة التحقق التشفيري غير متاحة في هذه البيئة.',
-    };
-  }
+  const messageBytes = utf8Encoder.encode(encodedPayload);
 
   let signatureValid = false;
   let publicKeyFingerprint = '';
   try {
+    if (!subtle) {
+      const unavailable = new Error('SubtleCrypto unavailable');
+      unavailable.name = 'NotSupportedError';
+      throw unavailable;
+    }
     const spkiBytes = spkiPemToDerBytes(publicKeyPem);
     const cryptoPublicKey = await subtle.importKey(
       'spki',
@@ -481,15 +504,39 @@ export async function verifyOfflineSignedLicenseToken(input: {
       { name: 'Ed25519' },
       cryptoPublicKey,
       toStrictArrayBuffer(sigBytes),
-      toStrictArrayBuffer(utf8Encoder.encode(encodedPayload)),
+      toStrictArrayBuffer(messageBytes),
     );
     publicKeyFingerprint = (await sha256Hex(publicKeyPem, subtle)).slice(0, 16).toUpperCase();
-  } catch {
-    return {
-      valid: false,
-      code: 'OFFLINE_SIGNATURE_INVALID',
-      error: 'تعذّر التحقق من التوقيع الرقمي (Ed25519) لرمز الترخيص.',
-    };
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : '';
+    const subtleUnsupported = !subtle || errName === 'NotSupportedError';
+    if (!subtleUnsupported) {
+      return {
+        valid: false,
+        code: 'OFFLINE_SIGNATURE_INVALID',
+        error: 'تعذّر التحقق من التوقيع الرقمي (Ed25519) لرمز الترخيص.',
+      };
+    }
+    // PATCH beta-rc2 · Lot 1 — Fallback JS pur (@noble/ed25519) pour les
+    // WebView Android < 137 sans Ed25519 natif dans SubtleCrypto.
+    let fallbackSigBytes: Uint8Array | null = null;
+    try {
+      const rawPublicKey = rawEd25519PublicKeyFromSpki(spkiPemToDerBytes(publicKeyPem));
+      fallbackSigBytes = base64UrlToUint8Array(encodedSig);
+      signatureValid = nobleEd25519Verify(fallbackSigBytes, messageBytes, rawPublicKey);
+      if (subtle) {
+        publicKeyFingerprint = (await sha256Hex(publicKeyPem, subtle)).slice(0, 16).toUpperCase();
+      }
+    } catch {
+      const malformedSignature = fallbackSigBytes !== null && fallbackSigBytes.length !== 64;
+      return {
+        valid: false,
+        code: malformedSignature ? 'OFFLINE_SIGNATURE_INVALID' : 'CRYPTO_UNSUPPORTED',
+        error: malformedSignature
+          ? 'تعذّر التحقق من التوقيع الرقمي (Ed25519) لرمز الترخيص.'
+          : 'التحقق التشفيري (Ed25519) غير مدعوم في هذه البيئة.',
+      };
+    }
   }
 
   if (!signatureValid) {

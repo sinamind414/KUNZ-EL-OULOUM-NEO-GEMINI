@@ -447,7 +447,7 @@ export function SeasonalSprintModal({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs font-black text-teal-900 transition-colors hover:bg-teal-50 dark:border-teal-500/35 dark:bg-slate-900 dark:text-teal-200 dark:hover:bg-slate-800"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>شارك تقدّمك في Story (TikTok / Instagram)</span>
+              <span>شارك تقدّمك في Story (Instagram)</span>
             </button>
           ) : (
             <span />

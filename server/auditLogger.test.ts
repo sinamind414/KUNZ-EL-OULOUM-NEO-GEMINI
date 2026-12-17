@@ -73,9 +73,11 @@ test('AuditLoggerService tracks subscription activations & passcode changes to s
     assert.equal(e2.prevHash, e1.integrityHash);
     assert.equal(e3.prevHash, e2.integrityHash);
 
-    // File permissions (owner-only 0600 on file, 0700 on directory)
-    const fileMode = fs.statSync(logger.getLogFilePath()).mode & 0o777;
-    assert.equal(fileMode, 0o600);
+    // File permissions (owner-only 0600 on POSIX; Windows chmod only models 0o666)
+    if (process.platform !== 'win32') {
+      const fileMode = fs.statSync(logger.getLogFilePath()).mode & 0o777;
+      assert.equal(fileMode, 0o600);
+    }
 
     // Chain integrity verification across reload/restart
     const reloaded = createAuditLogger({
@@ -151,9 +153,6 @@ test('AuditLoggerService strictly strips all PII, credentials, raw IPs, card num
       },
     });
 
-    const combinedOutput =
-      captured.warn.join('\n') + '\n' + fs.readFileSync(logger.getLogFilePath(), 'utf8');
-
     const forbiddenSubstrings = [
       'student.secret@example.dz',
       'user@example.dz',
@@ -171,13 +170,59 @@ test('AuditLoggerService strictly strips all PII, credentials, raw IPs, card num
       'eyJhbGciOiJIUzI1NiJ9',
     ];
 
+    // Parse structured JSONL entries from console output and disk, then inspect only
+    // payload fields (details / message) — NOT hex hashes, random eventIds, or timestamps,
+    // where a forbidden short substring like "842" can occur by chance (flaky false positive).
+    const parseJsonLines = (raw: string): Record<string, unknown>[] =>
+      raw
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+    const warnEntries = parseJsonLines(captured.warn.join('\n'));
+    const diskEntries = parseJsonLines(fs.readFileSync(logger.getLogFilePath(), 'utf8'));
+    assert.equal(warnEntries.length, 1);
+    assert.equal(diskEntries.length, 1);
+
+    const collectInspectableStrings = (entry: Record<string, unknown>): string[] => {
+      const values: string[] = [];
+      const visit = (value: unknown): void => {
+        if (typeof value === 'string') {
+          values.push(value);
+          return;
+        }
+        if (Array.isArray(value)) {
+          value.forEach(visit);
+          return;
+        }
+        if (value && typeof value === 'object') {
+          Object.values(value).forEach(visit);
+        }
+      };
+      visit(entry.details);
+      if (typeof entry.message === 'string') {
+        values.push(entry.message);
+      }
+      return values;
+    };
+
+    const inspectableText = [...warnEntries, ...diskEntries]
+      .flatMap(collectInspectableStrings)
+      .join('\n')
+      .toLowerCase();
+
     for (const secret of forbiddenSubstrings) {
       assert.equal(
-        combinedOutput.includes(secret),
+        inspectableText.includes(secret.toLowerCase()),
         false,
         `Audit log leaked forbidden PII/secret substring: ${secret}`,
       );
     }
+
+    const diskDetails = diskEntries[0].details as Record<string, unknown>;
+    assert.deepEqual(Object.keys(diskDetails), ['diagnostic']);
+    assert.equal(typeof diskDetails.diagnostic, 'string');
 
     // Verify no injected newline split the JSONL file into extra lines
     const diskLines = fs

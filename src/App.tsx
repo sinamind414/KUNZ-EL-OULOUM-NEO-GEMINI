@@ -4,7 +4,7 @@
 // and every heavy non-startup screen, modal, drawer, and overlay is code-split
 // with React.lazy() and dedicated RTL Arabic Suspense fallbacks.
 
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard } from 'lucide-react';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppHeader } from './components/AppHeader';
@@ -30,12 +30,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useLearningProgress } from './hooks/useLearningProgress';
 import { useNotificationsAndReminders } from './hooks/useNotificationsAndReminders';
 import { getAbsoluteFocusLabelAr } from './lib/absoluteFocusMode';
-import {
-  computeSmartReminderRecommendation,
-  getEffectiveNotificationTime,
-  loadActivityPaceSamples,
-  recordActivityPaceSample,
-} from './lib/dailyNotificationScheduler';
+import { recordActivityPaceSample } from './lib/dailyNotificationScheduler';
 import type { KeyboardShortcutAction } from './lib/keyboardShortcuts';
 import { getNightOwlSpotlightLabelAr } from './lib/nightOwlFocus';
 import { ROADMAP_DAYS, getNextDayToPlay } from './lib/methodoEngine';
@@ -496,25 +491,6 @@ function KunzAppShell() {
     ],
   );
 
-  const dailyReminderTimeLabel = useMemo(() => {
-    if (!notifications.dailyNotificationPref.smartReminderEnabled) {
-      return notifications.dailyNotificationPref.preferredTime;
-    }
-    return `ذكي · ${getEffectiveNotificationTime(
-      notifications.dailyNotificationPref,
-      computeSmartReminderRecommendation({
-        samples: loadActivityPaceSamples(),
-        streakDays: learning.methodoState.streak_days,
-        completedDaysCount: learning.methodoState.completed_days.length,
-        fallbackTime: notifications.dailyNotificationPref.preferredTime,
-      }),
-    )}`;
-  }, [
-    notifications.dailyNotificationPref,
-    learning.methodoState.streak_days,
-    learning.methodoState.completed_days.length,
-  ]);
-
   useKeyboardShortcuts({
     modalOpen: anyModalOpen || capitaineDrawerActive,
     splashVisible: focus.showSplash,
@@ -535,24 +511,15 @@ function KunzAppShell() {
         onSelectRubrique={nav.handleSelectRubrique}
         onGoHome={nav.handleGoHome}
         streakDays={learning.methodoState.streak_days}
+        streakVisible={focus.streakVisible}
         totalXp={gamification.gamificationState.totalXp}
         theme={learning.methodoState.theme}
-        onToggleTheme={handleToggleTheme}
-        nightOwlEnabled={focus.nightOwlState.enabled}
-        onToggleNightOwl={focus.handleToggleNightOwl}
         absoluteFocusEnabled={focus.absoluteFocusState.enabled}
         absoluteFocusLabelAr={getAbsoluteFocusLabelAr(
           nav.activeRubrique,
           nav.flowStep,
         )}
         onToggleAbsoluteFocus={focus.handleToggleAbsoluteFocus}
-        onOpenCapitaine={notifications.openCapitaine}
-        subscriptionActive={subscription.subscriptionActive}
-        onOpenSettings={subscription.handleOpenSettings}
-        dailyReminderEnabled={notifications.dailyNotificationPref.enabled}
-        dailyReminderTime={dailyReminderTimeLabel}
-        onOpenReminderSettings={subscription.handleOpenReminderSettings}
-        onOpenShortcuts={() => setShortcutsModalOpen(true)}
         hideMobileBottomNav
       />
 
@@ -715,6 +682,8 @@ function KunzAppShell() {
                   onRateLessonUnderstanding={
                     learning.handleRateLessonUnderstanding
                   }
+                  fontScaleLevel={focus.fontScaleLevel}
+                  onStepFontScale={focus.handleStepFontScale}
                 />
               )}
 
@@ -771,6 +740,8 @@ function KunzAppShell() {
                   initialShowCompass={nav.manhadjiyaLaunchOpts.showCompass}
                   initialShowRoadmap={nav.manhadjiyaLaunchOpts.showRoadmap}
                   initialShowTimedSim={nav.manhadjiyaLaunchOpts.showTimedSim}
+                  fontScaleLevel={focus.fontScaleLevel}
+                  onStepFontScale={focus.handleStepFontScale}
                 />
               )}
 
@@ -820,6 +791,19 @@ function KunzAppShell() {
                   onSetManualCurrentDay={
                     import.meta.env.DEV ? learning.handleSetManualCurrentDay : undefined
                   }
+                  theme={learning.methodoState.theme}
+                  onToggleTheme={handleToggleTheme}
+                  fontScaleLevel={focus.fontScaleLevel}
+                  onSetFontScaleLevel={focus.handleSetFontScaleLevel}
+                  streakVisible={focus.streakVisible}
+                  onSetStreakVisible={focus.handleSetStreakVisible}
+                  onOpenSubscriptionSettings={subscription.handleOpenSettings}
+                  onOpenStorageSettings={subscription.handleOpenStorageSettings}
+                  onOpenReminderSettings={subscription.handleOpenReminderSettings}
+                  nightOwlEnabled={focus.nightOwlState.enabled}
+                  onToggleNightOwl={focus.handleToggleNightOwl}
+                  absoluteFocusEnabled={focus.absoluteFocusState.enabled}
+                  onToggleAbsoluteFocus={focus.handleToggleAbsoluteFocus}
                 />
               )}
             </Suspense>
@@ -836,19 +820,19 @@ function KunzAppShell() {
                 <span>اختصارات سريعة:</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">S</kbd>
+                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-xs font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">S</kbd>
                 <span>الإعدادات</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">Esc</kbd>
+                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-xs font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">Esc</kbd>
                 <span>رجوع / إغلاق</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">1–4</kbd>
+                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-xs font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">1–4</kbd>
                 <span>الأقسام</span>
               </span>
               <span className="inline-flex items-center gap-1">
-                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-[11px] font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">C</kbd>
+                <kbd dir="ltr" className="rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5 font-mono text-xs font-bold text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300">C</kbd>
                 <span>كوتش سينا</span>
               </span>
             </div>
@@ -857,10 +841,10 @@ function KunzAppShell() {
               type="button"
               data-testid="hint-bar-open-shortcuts"
               onClick={() => setShortcutsModalOpen(true)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-extrabold text-teal-700 transition-colors hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/15"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-extrabold text-teal-700 transition-colors hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-500/15"
             >
               <span>كل الاختصارات</span>
-              <kbd dir="ltr" className="rounded border border-teal-500/30 bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-800 dark:bg-teal-500/20 dark:text-teal-200">?</kbd>
+              <kbd dir="ltr" className="rounded border border-teal-500/30 bg-teal-50 px-1.5 py-0.5 font-mono text-xs font-bold text-teal-800 dark:bg-teal-500/20 dark:text-teal-200">?</kbd>
             </button>
           </div>
         )}
@@ -926,7 +910,7 @@ function KunzAppShell() {
                         floatingBubble.smartAlert!.checklistId,
                       )
                     }
-                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     لاحقاً
                   </button>
@@ -945,7 +929,7 @@ function KunzAppShell() {
                     type="button"
                     data-testid="daily-reminder-snooze-btn"
                     onClick={() => notifications.snoozeDailyReminder(15)}
-                    className="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     تأجيل 15 د
                   </button>
@@ -1142,6 +1126,7 @@ function KunzAppShell() {
               chapterId={activeSessionChapterId}
               dayNumber={learning.methodoState.current_day}
               streakDays={learning.methodoState.streak_days}
+              hideStreak={!focus.streakVisible}
               onClose={() => setActiveSession15mOpen(false)}
               onCompleteSession={(summary) => {
                 recordActivityPaceSample(new Date(), 'active_session_15m_done');

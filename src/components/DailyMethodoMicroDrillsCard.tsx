@@ -349,12 +349,6 @@ export function DailyMethodoMicroDrillsCard() {
             </span>
           </div>
 
-          <ManhadjiyaVisualDocumentCard
-            bundle={getDailyMicroDrillVisual(currentAvi.id)}
-            compact
-            testId="daily-avi-visual-doc"
-          />
-
           <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold text-stone-500 dark:text-slate-400">
@@ -372,6 +366,12 @@ export function DailyMethodoMicroDrillsCard() {
               className="mt-2 text-sm font-extrabold leading-[2.05] text-stone-950 dark:text-white"
             />
           </div>
+
+          <ManhadjiyaVisualDocumentCard
+            bundle={getDailyMicroDrillVisual(currentAvi.id)}
+            compact
+            testId="daily-avi-visual-doc"
+          />
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {(['analyse', 'interpret', 'deduce'] as MethodoClassificationTag[]).map((tag) => {
@@ -828,16 +828,13 @@ export function DailyMethodoMicroDrillsCard() {
             </button>
           </div>
 
-          <ManhadjiyaVisualDocumentCard
-            bundle={getDailyMicroDrillVisual(currentHyp.id)}
-            compact
-            testId="daily-hyp-visual-doc"
-          />
-
           <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3 text-xs leading-[2.0] text-stone-800 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200">
             <div className="flex items-start gap-2">
               <FlaskConical className="mt-1 h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-xs font-semibold leading-[2.0] text-stone-700 dark:text-slate-300">
+                  {currentHyp.documentContextAr}
+                </p>
                 <HighlightableExerciseText
                   storageId={`daily-hyp:${currentHyp.id}`}
                   text={currentHyp.experimentalResultAr}
@@ -847,6 +844,12 @@ export function DailyMethodoMicroDrillsCard() {
               </div>
             </div>
           </div>
+
+          <ManhadjiyaVisualDocumentCard
+            bundle={getDailyMicroDrillVisual(currentHyp.id)}
+            compact
+            testId="daily-hyp-visual-doc"
+          />
 
           {/* Step A: Pick validated hypothesis */}
           <div className="space-y-1.5">
@@ -958,12 +961,6 @@ export function DailyMethodoMicroDrillsCard() {
             </span>
           </div>
 
-          <ManhadjiyaVisualDocumentCard
-            bundle={getDailyMicroDrillVisual(currentP3.id)}
-            compact
-            testId="daily-p3-visual-doc"
-          />
-
           <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/75 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
             <h3 className="text-sm font-extrabold text-stone-950 dark:text-white">
               {currentP3.titleAr}
@@ -978,6 +975,12 @@ export function DailyMethodoMicroDrillsCard() {
               {currentP3.dataBoxAr}
             </p>
           </div>
+
+          <ManhadjiyaVisualDocumentCard
+            bundle={getDailyMicroDrillVisual(currentP3.id)}
+            compact
+            testId="daily-p3-visual-doc"
+          />
 
           <div className="space-y-2">
             {currentP3.options.map((opt) => {

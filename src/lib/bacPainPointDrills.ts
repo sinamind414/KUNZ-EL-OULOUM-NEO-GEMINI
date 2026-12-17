@@ -47,6 +47,8 @@ export interface HypothesisValidationCase {
   id: string;
   titleAr: string;
   unitTagAr: string;
+  /** Short experimental micro-context (protocol, measured variables, units) shown before the visual. */
+  documentContextAr: string;
   hypotheses: { id: 'h1' | 'h2'; labelAr: string }[];
   experimentalResultAr: string;
   correctHypothesisId: 'h1' | 'h2';
@@ -58,7 +60,8 @@ export const ANALYSE_VS_INTERPRET_ITEMS: AnalyseVsInterpretItem[] = [
   {
     id: 'avi-1',
     unitTagAr: 'و1 · تركيب البروتين',
-    documentContextAr: 'الوثيقة: منحنى نسبة دمج اليوريدين المشع في وجود وغياب مادة الألفا أمانيتين.',
+    documentContextAr:
+      'الوثيقة: منحنى يمثّل نسبة دمج اليوريدين المشع في الخلايا (بوحدة % من الشاهد) بدلالة تركيز مادة α-أمانيتين المضافة إلى الوسط (من 0 إلى 10 µg/mL) بعد حضن قصير.',
     statementAr:
       'في غياب الألفا أمانيتين تكون نسبة دمج اليوريدين المشع أعظمية (100%)، بينما تنخفض تدريجياً بزيادة تركيز المادة حتى تنعدم عند 10 µg/mL.',
     correctTag: 'analyse',
@@ -70,7 +73,8 @@ export const ANALYSE_VS_INTERPRET_ITEMS: AnalyseVsInterpretItem[] = [
   {
     id: 'avi-2',
     unitTagAr: 'و3 · النشاط الإنزيمي',
-    documentContextAr: 'الوثيقة: تغيّر السرعة الابتدائية (Vi) للإنزيم عند pH = 2 مقارنة بـ pH = 7.',
+    documentContextAr:
+      'الوثيقة: منحنى تغيّر السرعة الابتدائية Vi لنشاط إنزيمي (بوحدة % من النشاط الأعظمي) بدلالة درجة حموضة الوسط pH من 2 إلى 12.',
     statementAr:
       'يعود انعدام السرعة الابتدائية عند pH = 2 إلى تغيّر الحالة الكهربائية للمجموعات الكيميائية الجانبية للأحماض الأمينية في الموقع الفعّال، مما يفقد التكامل البنيوي مع الركيزة.',
     correctTag: 'interpret',
@@ -82,7 +86,8 @@ export const ANALYSE_VS_INTERPRET_ITEMS: AnalyseVsInterpretItem[] = [
   {
     id: 'avi-3',
     unitTagAr: 'و4 · المناعة',
-    documentContextAr: 'الوثيقة: حقن مصل فأر محصّن ضد الكزاز لفأر سليم ثم حقنه بالتوكسين الكزازي → بقاء الفأر حياً.',
+    documentContextAr:
+      'الوثيقة: تجربة مناعية على فأر سليم حُقن أولاً بمصل مأخوذ من فأر محصّن ضد التوكسين الكزازي ثم حُقن بالتوكسين الكزازي نفسه، ومقارنته بفأر شاهد لم يتلقّ المصل؛ النتيجة: بقي الفأر المعالج بالمصل حياً بينما حدث موت الفأر الشاهد.',
     statementAr:
       'المناعة المتدخلة ضد التوكسين الكزازي هي استجابة مناعية نوعية ذات وساطة خلطية (قابلة للنقل عبر المصل).',
     correctTag: 'deduce',
@@ -94,7 +99,8 @@ export const ANALYSE_VS_INTERPRET_ITEMS: AnalyseVsInterpretItem[] = [
   {
     id: 'avi-4',
     unitTagAr: 'و5 · الاتصال العصبي',
-    documentContextAr: 'الوثيقة: تسجيل كمون غشائي لليف عصبي في وجود سمّ TTX ثم بعد تطبيق تنبيه فعّال.',
+    documentContextAr:
+      'الوثيقة: تسجيل راسم الاهتزاز المهبطي للكمون الغشائي لليف عصبي (بوحدة mV، كمون الراحة −70 mV) بعد تطبيق تنبيه فعّال، في الحالة الشاهدة وفي وجود سمّ التترودوتوكسين (TTX).',
     statementAr:
       'عدم تسجيل زوال الاستقطاب عند تطبيق التنبيه في وجود TTX يفسّر بقيام السمّ بسدّ القنوات الفولطية لـ Na+ ومنع التدفق الداخلي لشوارد الصوديوم.',
     correctTag: 'interpret',
@@ -181,6 +187,8 @@ export const HYPOTHESIS_VALIDATION_CASES: HypothesisValidationCase[] = [
     id: 'hyp-ricine',
     titleAr: 'المصادقة على فرضية آلية تأثير سمّ الريسين (باك 2020)',
     unitTagAr: 'و1 · المسعى العلمي',
+    documentContextAr:
+      'الوثيقة: تجربة على خلايا حقيقية النواة حُضنت في وسط يحتوي على سمّ الريسين، ثم قيس فيها تركيز الـ ARNm الكلي (بوحدة % من الشاهد) ونسبة دمج الأحماض الأمينية المشعة (بوحدة % من الشاهد).',
     hypotheses: [
       { id: 'h1', labelAr: 'الفرضية 1: الريسين يثبّط مرحلة الاستنساخ في النواة.' },
       { id: 'h2', labelAr: 'الفرضية 2: الريسين يثبّط مرحلة الترجمة على مستوى الريبوزوم.' },
@@ -215,6 +223,8 @@ export const HYPOTHESIS_VALIDATION_CASES: HypothesisValidationCase[] = [
     id: 'hyp-inhibitor',
     titleAr: 'المصادقة على فرضية نوع المثبّط الإنزيمي (تنافسي أم لا تنافسي)',
     unitTagAr: 'و3 · النشاط الإنزيمي',
+    documentContextAr:
+      'الوثيقة: منحنيات حركية إنزيمية تمثّل السرعة الابتدائية Vi (بوحدة µmol/min) بدلالة تركيز الركيزة [S] (بوحدة mM) في غياب الدواء X وفي وجوده بتركيز ثابت، مع تحديد السرعة الأعظمية Vmax وثابت مايكلز Km.',
     hypotheses: [
       { id: 'h1', labelAr: 'الفرضية 1: الدواء X مثبّط تنافسي يرتبط بالموقع الفعّال.' },
       { id: 'h2', labelAr: 'الفرضية 2: الدواء X مثبّط لا تنافسي يغيّر بنية الإنزيم من موقع آخر.' },
@@ -351,46 +361,58 @@ export const AMPHOTERIC_AMINO_ACIDS: AmphotericAminoAcid[] = [
 export type ElectrophoresisDirection = 'cathode_neg' | 'center_zero' | 'anode_pos';
 
 /**
- * Étals d'ionisation réels du radical R selon l'état de charge (programme 3AS).
- * Les acides aminés acides (Glu/Asp) portent un -COOH supplémentaire, les basiques (Lys/Arg)
- * une fonction aminée supplémentaire : écrire « R » masquait cette différence au BAC.
+ * PATCH beta-rc2 Lot 3 — Espèces ionisées EXACTES par pKa (programme 3AS) :
+ * chaque groupe suit son propre pKa (α-COOH ≈ 2, chaîne latérale acide ≈ 4 /
+ * basique ≈ 10,5–12,5, α-NH₃⁺ ≈ 9), au lieu d'un gabarit par signe net.
+ * Ex. Glu à pH 6 : ⁺H₃N—CH(CH₂CH₂COO⁻)—COO⁻ (net −1) ; Lys à pH 6 :
+ * ⁺H₃N—CH((CH₂)₄NH₃⁺)—COO⁻ (net +1).
  */
-const SIDE_CHAIN_PROTONATED: Record<AmphotericAminoAcid['id'], string> = {
-  glu: '—CH₂—CH₂—COOH',
-  asp: '—CH₂—COOH',
-  ala: '—CH₃',
-  lys: '—(CH₂)₄—NH₃⁺',
-  arg: '—(CH₂)₃—NH—C(NH₂)₂⁺',
-};
+interface AminoAcidPkaSet {
+  alphaCOOH: number;
+  alphaNH3: number;
+  side?: { pKa: number; protonated: string; deprotonated: string };
+}
 
-const SIDE_CHAIN_DEPROTONATED: Record<AmphotericAminoAcid['id'], string> = {
-  glu: '—CH₂—CH₂—COO⁻',
-  asp: '—CH₂—COO⁻',
-  ala: '—CH₃',
-  lys: '—(CH₂)₄—NH₂',
-  arg: '—(CH₂)₃—NH—C(NH₂)₂',
+const AMINO_ACID_PKAS: Record<AmphotericAminoAcid['id'], AminoAcidPkaSet> = {
+  glu: {
+    alphaCOOH: 2.19,
+    alphaNH3: 9.67,
+    side: { pKa: 4.25, protonated: '—CH₂—CH₂—COOH', deprotonated: '—CH₂—CH₂—COO⁻' },
+  },
+  asp: {
+    alphaCOOH: 1.88,
+    alphaNH3: 9.6,
+    side: { pKa: 3.65, protonated: '—CH₂—COOH', deprotonated: '—CH₂—COO⁻' },
+  },
+  ala: { alphaCOOH: 2.34, alphaNH3: 9.69 },
+  lys: {
+    alphaCOOH: 2.18,
+    alphaNH3: 8.95,
+    side: { pKa: 10.53, protonated: '—(CH₂)₄—NH₃⁺', deprotonated: '—(CH₂)₄—NH₂' },
+  },
+  arg: {
+    alphaCOOH: 2.17,
+    alphaNH3: 9.04,
+    side: { pKa: 12.48, protonated: '—(CH₂)₃—NH—C(NH₂)₂⁺', deprotonated: '—(CH₂)₃—NH—C(NH₂)₂' },
+  },
 };
 
 function buildIonicFormula(
   aminoAcidId: AmphotericAminoAcid['id'] | undefined,
-  state: 'neutral' | 'positive' | 'negative',
+  pH: number,
 ): string {
+  const alphaN = pH < (aminoAcidId ? AMINO_ACID_PKAS[aminoAcidId].alphaNH3 : 9.7) ? 'H₃N⁺' : 'H₂N';
+  const alphaC = pH < (aminoAcidId ? AMINO_ACID_PKAS[aminoAcidId].alphaCOOH : 2.2) ? 'COOH' : 'COO⁻';
   if (!aminoAcidId) {
-    if (state === 'positive') return 'H₃N⁺ — CH(R) — COOH';
-    if (state === 'negative') return 'H₂N — CH(R) — COO⁻';
-    return 'H₃N⁺ — CH(R) — COO⁻';
+    return `${alphaN} — CH(R) — ${alphaC}`;
   }
-  if (state === 'positive') {
-    return `H₃N⁺ — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COOH`;
-  }
-  if (state === 'negative') {
-    return `H₂N — CH(${SIDE_CHAIN_DEPROTONATED[aminoAcidId]}) — COO⁻`;
-  }
-  // pH ≈ pHi (zwitterion) : la fonction amine reste protonée pour les acides/neutres,
-  // déprotonée pour les basiques dont le pHi est élevé.
-  return aminoAcidId === 'lys' || aminoAcidId === 'arg'
-    ? `H₂N — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COO⁻`
-    : `H₃N⁺ — CH(${SIDE_CHAIN_PROTONATED[aminoAcidId]}) — COO⁻`;
+  const pkas = AMINO_ACID_PKAS[aminoAcidId];
+  const side = pkas.side
+    ? pH < pkas.side.pKa
+      ? pkas.side.protonated
+      : pkas.side.deprotonated
+    : '—CH₃';
+  return `${alphaN} — CH(${side}) — ${alphaC}`;
 }
 
 export interface AmphotericComputation {
@@ -420,7 +442,9 @@ export function computeAmphotericState(
   pHi: number,
   aminoAcid?: Pick<AmphotericAminoAcid, 'nameAr' | 'code'> & Partial<Pick<AmphotericAminoAcid, 'id'>>,
 ): AmphotericComputation {
-  const clampedPh = Math.max(1, Math.min(13, Math.round(pH * 10) / 10));
+  // PATCH beta-rc2 Lot 3 : pas d'arrondi à 1 décimale (3.22 doit rester 3.22) —
+  // seul le bornage 1..13 est conservé, la comparaison utilise le pH exact.
+  const clampedPh = Math.max(1, Math.min(13, pH));
   const diff = clampedPh - pHi;
   const labelName = aminoAcid ? `${aminoAcid.nameAr} (${aminoAcid.code})` : 'الحمض الأميني';
   const aaId = aminoAcid?.id;
@@ -436,8 +460,10 @@ export function computeAmphotericState(
       direction: 'center_zero',
       electrodeTargetAr: 'يبقى في خط المنتصف (لا يهاجر)',
       migrationPercent: 0,
-      ionicFormula: buildIonicFormula(aaId, 'neutral'),
-      bacJustificationAr: `بما أن pH الوسط (${clampedPh}) ≈ pHi لـ ${labelName} (${pHi}) ضمن مجال التسامح ±0.15، فإن شحنته الإجمالية معدومة (أيون ثنائي القطب)، لذا لا يهاجر ويبقى في منتصف شريط الهجرة الكهربائية.`,
+      ionicFormula: buildIonicFormula(aaId, clampedPh),
+      // PATCH beta-rc2 Lot 3 : « يقارب » (approche) quand 0 < |pH−pHi| ≤ 0.15,
+      // « يساوي » uniquement à égalité exacte.
+      bacJustificationAr: `بما أن pH الوسط (${clampedPh}) ${diff === 0 ? 'يساوي' : 'يقارب ولا يساوي تماماً'} pHi لـ ${labelName} (${pHi}) ≈ ضمن مجال التسامح ±0.15، فإن شحنته الإجمالية معدومة (أيون ثنائي القطب)، لذا لا يهاجر ويبقى في منتصف شريط الهجرة الكهربائية.`,
     };
   }
 
@@ -453,7 +479,7 @@ export function computeAmphotericState(
       direction: 'cathode_neg',
       electrodeTargetAr: 'يهاجر نحو القطب السالب (المهبط −)',
       migrationPercent: magnitude,
-      ionicFormula: buildIonicFormula(aaId, 'positive'),
+      ionicFormula: buildIonicFormula(aaId, clampedPh),
       bacJustificationAr: `بما أن pH الوسط (${clampedPh}) أصغر من pHi لـ ${labelName} (${pHi})، يسلك الحمض الأميني سلوك قاعدة فيكتسب بروتوناً (H⁺) فتصبح شحنته الإجمالية موجبة (+)، ومنه يهاجر نحو القطب السالب (المهبط −).`,
     };
   }
@@ -469,7 +495,7 @@ export function computeAmphotericState(
     direction: 'anode_pos',
     electrodeTargetAr: 'يهاجر نحو القطب الموجب (المصعد +)',
     migrationPercent: -magnitude,
-    ionicFormula: buildIonicFormula(aaId, 'negative'),
+    ionicFormula: buildIonicFormula(aaId, clampedPh),
     bacJustificationAr: `بما أن pH الوسط (${clampedPh}) أكبر من pHi لـ ${labelName} (${pHi})، يسلك الحمض الأميني سلوك حمض فيفقد بروتوناً (H⁺) فتصبح شحنته الإجمالية سالبة (−)، ومنه يهاجر نحو القطب الموجب (المصعد +).`,
   };
 }

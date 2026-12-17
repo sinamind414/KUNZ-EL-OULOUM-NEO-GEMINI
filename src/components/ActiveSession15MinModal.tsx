@@ -42,6 +42,8 @@ interface ActiveSession15MinModalProps {
   chapterId: ProgramChapterId;
   dayNumber: number;
   streakDays: number;
+  /** Passe 2 — true = cellule « السلسلة » masquée à la clôture (réglage تقدّمي). */
+  hideStreak?: boolean;
   onClose: () => void;
   onCompleteSession: (summary: ActiveSessionScoreSummary) => void;
   onOpenShareCard?: () => void;
@@ -77,12 +79,15 @@ export function ActiveSession15MinModal({
   chapterId,
   dayNumber,
   streakDays,
+  hideStreak = false,
   onClose,
   onCompleteSession,
   onOpenShareCard,
 }: ActiveSession15MinModalProps) {
   const [stepIdx, setStepIdx] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
+  // Passe 2 — durée active réelle : pause si l'onglet perd le focus.
+  const [timerPaused, setTimerPaused] = useState(false);
   const [notebook, setNotebook] = useState(() => loadErrorNotebook());
 
   const blueprint = useMemo(
@@ -122,6 +127,7 @@ export function ActiveSession15MinModal({
     if (!open) return;
     setStepIdx(0);
     setElapsedSec(0);
+    setTimerPaused(false);
     setNotebook(loadErrorNotebook());
     setPickedTrapToken(null);
     setArenaTab(0);
@@ -139,14 +145,34 @@ export function ActiveSession15MinModal({
     setCommitted(false);
   }, [open, chapterId, dayNumber]);
 
-  // Session elapsed timer (stops on closure step)
+  // Session elapsed timer (stops on closure step; pauses when tab loses focus)
   useEffect(() => {
-    if (!open || stepIdx >= 5) return;
+    if (!open || stepIdx >= 5 || timerPaused) return;
     const id = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [open, stepIdx]);
+  }, [open, stepIdx, timerPaused]);
+
+  useEffect(() => {
+    if (!open) return;
+    const syncPause = () => {
+      setTimerPaused(
+        typeof document !== 'undefined' ? document.hidden : false,
+      );
+    };
+    const onBlur = () => setTimerPaused(true);
+    const onFocus = () => syncPause();
+    document.addEventListener('visibilitychange', syncPause);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    syncPause();
+    return () => {
+      document.removeEventListener('visibilitychange', syncPause);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [open]);
 
   // 20-second voice countdown timer
   useEffect(() => {
@@ -396,7 +422,7 @@ export function ActiveSession15MinModal({
       <header className="shrink-0 border-b border-stone-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-extrabold text-teal-700 dark:text-teal-300">
+            <p className="text-xs font-extrabold text-teal-700 dark:text-teal-300">
               وضع التركيز الكامل · {blueprint.unitLabelAr} · اليوم {blueprint.dayNumber}
             </p>
             <h1 className="truncate text-sm font-black text-stone-950 sm:text-base dark:text-white">
@@ -408,6 +434,14 @@ export function ActiveSession15MinModal({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {timerPaused && stepIdx < 5 && (
+              <span
+                data-testid="active-session-paused-chip"
+                className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-extrabold text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200"
+              >
+                موقوف مؤقتاً — يُستأنف عند العودة
+              </span>
+            )}
             <span
               className="inline-flex items-center gap-1 text-xs font-extrabold text-stone-700 tabular-nums dark:text-slate-200"
               aria-label="الوقت المنقضي"
@@ -473,7 +507,7 @@ export function ActiveSession15MinModal({
 
                 {/* Interactive Student Copy Tokens */}
                 <div className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 dark:border-slate-800 dark:bg-slate-950/70">
-                  <p className="mb-2.5 text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
+                  <p className="mb-2.5 text-xs font-extrabold text-stone-500 dark:text-slate-400">
                     ورقة تلميذ (اضغط على العبارة التي يخصم عليها مصحّح الباك):
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -881,7 +915,7 @@ export function ActiveSession15MinModal({
                 <div className="mt-3">
                   <label
                     htmlFor="voice-transcript-input"
-                    className="block text-[11px] font-extrabold text-stone-500 dark:text-slate-400"
+                    className="block text-xs font-extrabold text-stone-500 dark:text-slate-400"
                   >
                     نص إجابتك (يُملأ تلقائياً بالصوت أو يمكنك تعديله بسرعة):
                   </label>
@@ -909,7 +943,7 @@ export function ActiveSession15MinModal({
 
                 {/* Official Model Answer + 3 Visual ONEC Rubric Checkboxes */}
                 <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 dark:border-emerald-500/30 dark:bg-emerald-950/25">
-                  <p className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300">
+                  <p className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
                     الصياغة النموذجية ONEC للمقارنة:
                   </p>
                   <p className="mt-1 text-xs leading-relaxed font-bold text-emerald-950 dark:text-emerald-100">
@@ -976,7 +1010,7 @@ export function ActiveSession15MinModal({
                         key={card.id}
                         className="rounded-xl border border-stone-200 bg-stone-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60"
                       >
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-stone-500 dark:text-slate-400">
+                        <div className="flex items-center justify-between gap-2 text-xs font-extrabold text-stone-500 dark:text-slate-400">
                           <span>
                             بطاقة {cIdx + 1}/2 · {card.sourceLabelAr}
                           </span>
@@ -1050,26 +1084,43 @@ export function ActiveSession15MinModal({
                   {summary.verdictAr}
                 </p>
 
-                <div className="mt-5 grid grid-cols-3 gap-2.5">
+                {/* Passe 2 (Concept 6) — pacte de clôture sans culpabilité */}
+                <p
+                  data-testid="session-closure-pact"
+                  className="mt-3 text-base font-black text-teal-200"
+                >
+                  مهمّة اليوم تمّت! خذ راحتك الآن بلا تأنيب ضمير
+                </p>
+                <p
+                  data-testid="session-closure-duration"
+                  className="mt-1 text-xs font-bold text-stone-300 tabular-nums"
+                >
+                  المدة التقديرية: ~4 دقائق · وقتك الفعلي النشط:{' '}
+                  {formatMmSs(elapsedSec)}
+                </p>
+
+                <div className={`mt-5 grid gap-2.5 ${hideStreak ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[11px] font-bold text-stone-400">دقّة الجلسة</p>
+                    <p className="text-xs font-bold text-stone-300">دقّة الجلسة</p>
                     <p className="mt-1 text-lg font-black text-teal-300 tabular-nums">
                       {summary.accuracyPct}%
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[11px] font-bold text-stone-400">رصيد XP</p>
+                    <p className="text-xs font-bold text-stone-300">رصيد XP</p>
                     <p className="mt-1 text-lg font-black text-amber-300 tabular-nums">
                       +{summary.xpEarned}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-                    <p className="text-[11px] font-bold text-stone-400">السلسلة</p>
-                    <p className="mt-1 inline-flex items-center gap-1 text-lg font-black text-orange-300 tabular-nums">
-                      <Flame className="h-4 w-4" aria-hidden="true" />
-                      <span>{Math.max(1, streakDays)}</span>
-                    </p>
-                  </div>
+                  {!hideStreak && (
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                      <p className="text-xs font-bold text-stone-300">السلسلة</p>
+                      <p className="mt-1 inline-flex items-center gap-1 text-lg font-black text-orange-300 tabular-nums">
+                        <Flame className="h-4 w-4" aria-hidden="true" />
+                        <span>{streakDays}</span>
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -1110,7 +1161,7 @@ export function ActiveSession15MinModal({
               type="button"
               onClick={() => setStepIdx((prev) => Math.max(0, prev - 1))}
               disabled={stepIdx === 0}
-              className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 px-3.5 py-2 text-xs font-extrabold text-stone-700 disabled:opacity-35 dark:border-slate-700 dark:text-slate-200"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-stone-200 px-3.5 py-2 text-xs font-extrabold text-stone-700 disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-50 disabled:text-stone-500 dark:border-slate-700 dark:text-slate-200 dark:disabled:border-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-400"
             >
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
               <span>السابق</span>

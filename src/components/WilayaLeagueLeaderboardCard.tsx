@@ -24,6 +24,8 @@ interface WilayaLeagueLeaderboardCardProps {
   studentName: string;
   weeklyXp: number;
   streakDays: number;
+  /** Passe 2 — true = colonne flamme/série masquée (réglage de تقدّمي). */
+  hideStreak?: boolean;
   onChangeWilaya: (code: string) => void;
   onChangeStudentName: (name: string) => void;
 }
@@ -33,6 +35,7 @@ export function WilayaLeagueLeaderboardCard({
   studentName,
   weeklyXp,
   streakDays,
+  hideStreak = false,
   onChangeWilaya,
   onChangeStudentName,
 }: WilayaLeagueLeaderboardCardProps) {
@@ -85,7 +88,7 @@ export function WilayaLeagueLeaderboardCard({
             </h2>
             <span
               data-testid="leaderboard-league-badge"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${board.league.badgeClass}`}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-extrabold ${board.league.badgeClass}`}
             >
               <Shield className="h-3 w-3" aria-hidden="true" />
               <span>{board.league.nameAr}</span>
@@ -125,7 +128,7 @@ export function WilayaLeagueLeaderboardCard({
               <span className="block text-xs font-extrabold text-stone-900 dark:text-white">
                 {lg.nameAr}
               </span>
-              <span className="block text-[10px] font-bold text-stone-500 tabular-nums dark:text-slate-400">
+              <span className="block text-xs font-bold text-stone-500 tabular-nums dark:text-slate-400">
                 {lg.minWeeklyXp === 0 ? 'البداية' : `${lg.minWeeklyXp}+ XP/أسبوع`}
               </span>
             </div>
@@ -238,7 +241,7 @@ export function WilayaLeagueLeaderboardCard({
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold tabular-nums ${
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold tabular-nums ${
                   row.rank === 1
                     ? 'bg-amber-100 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200'
                     : row.rank === 2
@@ -257,7 +260,7 @@ export function WilayaLeagueLeaderboardCard({
                   {row.isCurrentUser ? ' (أنت)' : ''}
                 </span>
                 {row.inPromotionZone && (
-                  <span className="mr-1.5 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <span className="mr-1.5 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                     منطقة الصعود ↑
                   </span>
                 )}
@@ -265,10 +268,12 @@ export function WilayaLeagueLeaderboardCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-3 tabular-nums">
-              <span className="hidden items-center gap-1 text-[11px] font-bold text-orange-600 sm:inline-flex dark:text-orange-300">
-                <Flame className="h-3 w-3" aria-hidden="true" />
-                <span>{row.streakDays}ي</span>
-              </span>
+              {!hideStreak && (
+                <span className="hidden items-center gap-1 text-xs font-bold text-orange-600 sm:inline-flex dark:text-orange-300">
+                  <Flame className="h-3 w-3" aria-hidden="true" />
+                  <span>{row.streakDays}ي</span>
+                </span>
+              )}
               <span className="min-w-[64px] text-left font-extrabold text-teal-800 dark:text-teal-300">
                 {row.weeklyXp} XP
               </span>

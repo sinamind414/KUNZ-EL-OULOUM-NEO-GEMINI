@@ -251,7 +251,7 @@ export const SUBSCRIPTION_OFFERS: ReadonlyArray<SubscriptionOfferSpec> = [
   {
     id: 'individual',
     titleAr: 'الاشتراك الفردي الشامل',
-    kickerAr: 'الأكثر طلباً · تحت حاجز 100 ألف',
+    kickerAr: 'دفعة واحدة · موسم BAC كامل · بلا اشتراك شهري',
     subtitleAr: getSeasonalPlanLabelAr(),
     priceDzd: ANNUAL_PLAN_PRICE_DZD,
     seats: 1,
@@ -260,7 +260,7 @@ export const SUBSCRIPTION_OFFERS: ReadonlyArray<SubscriptionOfferSpec> = [
     savingsDzd: 0,
     recommended: true,
     codEligible: false,
-    paymentChannelsAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة · بريدي موب / الذهبية / CCP',
+    paymentChannelsAr: 'إرسال الوصل، والتفعيل خلال أقل من ساعتين بعد التحقق من الوصل · بريدي موب / الذهبية / CCP',
     featuresAr: [
       'كل البرنامج (11 وحدة كاملة) والعمل بدون إنترنت',
       'المنهجية التفاعلية الكاملة + الباكالوريات التجريبية والحوليات',
@@ -322,7 +322,7 @@ export const PAYMENT_METHODS: ReadonlyArray<PaymentMethodMeta> = [
     id: 'baridimob',
     nameAr: 'بريدي موب (BaridiMob)',
     shortNameAr: 'بريدي موب',
-    subtitleAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة',
+    subtitleAr: 'التفعيل خلال أقل من ساعتين بعد التحقق من الوصل',
     recommended: true,
     refPrefix: 'BM',
   },
@@ -337,7 +337,7 @@ export const PAYMENT_METHODS: ReadonlyArray<PaymentMethodMeta> = [
     id: 'ccp',
     nameAr: 'حوالة بريدية (CCP)',
     shortNameAr: 'حوالة CCP',
-    subtitleAr: 'إرسال فوري للوصل، والتفعيل بعد مراجعة الإدارة',
+    subtitleAr: 'التفعيل خلال أقل من ساعتين بعد التحقق من الوصل',
     refPrefix: 'CCP',
   },
 ];

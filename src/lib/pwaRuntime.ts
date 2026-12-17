@@ -40,9 +40,8 @@ export const CORE_OFFLINE_WARM_URLS: readonly string[] = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
-  '/logo_site.png',
-  '/logo_morchid.png',
-  '/logo_capitaine_avatar.png',
+  '/assets/coach-sina/coach-avatar.png',
+  '/assets/coach-sina/coach-portrait-square.png',
   '/assets/images/mascot-512.png',
 ];
 

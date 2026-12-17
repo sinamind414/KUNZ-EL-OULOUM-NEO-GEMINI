@@ -75,7 +75,7 @@ export const WORKED_MODELS_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> = {
     figureLabelAr: 'الوثيقة المرفقة · تسجيلات العصبونات الحسية وتعديل نقل الألم بالمورفين',
     titleAr: 'تأثير المورفين على تواتر كمونات العمل وإفراز المبلغ العصبي (المادة P)',
     captionAr: 'استخرج أثر تثبيت المورفين على مستقبلاته قبل المشبكية على تدفق Ca²⁺ وإفراز المادة P.',
-    customGraphId: 'morphine_cocaine_oscilloscope',
+    customGraphId: 'morphine_pain_synapse',
     plateIds: ['u5-synapse-official', 'u5-ligand-ion-channels'],
   },
   'model-ex3-photo-dcmu': {
@@ -473,7 +473,7 @@ export const METHODO_CAHIER_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> = {
   meth_5: {
     id: 'meth_5',
     figureLabelAr: 'مثال تطبيقي · مسار الاستدلال العلمي في التمرين الثاني (07 نقاط)',
-    titleAr: 'بناء الاستدلال من معطيات أوسيلوسكوب المورفين والكوكايين نحو الحل',
+    titleAr: 'بناء الاستدلال من معطيات راسم الاهتزاز المهبطي للمورفين والكوكايين نحو الحل',
     captionAr: 'الاستدلال العلمي ينطلق من تحليل/مقارنة الوثائق ← استنتاجات مرحلية ← ربط منطقي للوصول إلى النتيجة.',
     customGraphId: 'morphine_cocaine_oscilloscope',
     plateIds: ['u5-synapse-official'],

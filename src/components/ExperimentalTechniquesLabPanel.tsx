@@ -803,7 +803,7 @@ export function ExperimentalTechniquesLabPanel() {
               <div className="space-y-3 rounded-2xl border border-stone-200 bg-[#F8FAFC] p-3.5 sm:p-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-950">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
                   <span className="text-stone-800 dark:text-slate-100">
-                    شاشة الأوسيلوسكوب + Patch-Clamp
+                    شاشة راسم الاهتزاز المهبطي + Patch-Clamp
                   </span>
                   <span dir="ltr" className="font-mono text-teal-700 tabular-nums dark:text-teal-300">
                     الذروة: {neuroState.peakMv > 0 ? `+${neuroState.peakMv}` : neuroState.peakMv} mV · الراحة: {neuroState.restingMv} mV

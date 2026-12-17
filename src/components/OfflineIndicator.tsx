@@ -30,17 +30,17 @@ export function OfflineIndicator() {
   );
   const [retrying, setRetrying] = useState(false);
 
-  // Auto-dismiss the "100% cached" pill cleanly after 1.8 seconds so it never obscures mobile controls
+  // Keep cache notices transient on narrow screens; retain partial failures so retry stays available.
   useEffect(() => {
     if (
-      pwaState.precachePhase !== 'ready' ||
-      pwaState.precacheIndicatorDismissed
+      pwaState.precacheIndicatorDismissed ||
+      !['checking', 'registering', 'caching', 'ready'].includes(pwaState.precachePhase)
     ) {
       return;
     }
     const timer = window.setTimeout(() => {
       dismissPrecacheIndicator();
-    }, 1800);
+    }, pwaState.precachePhase === 'ready' ? 1800 : 2800);
     return () => window.clearTimeout(timer);
   }, [pwaState.precacheIndicatorDismissed, pwaState.precachePhase]);
 
@@ -86,14 +86,14 @@ export function OfflineIndicator() {
   return (
     <div
       dir="rtl"
-      className="fixed top-[62px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 md:top-auto md:bottom-4 md:left-24 md:translate-x-0 md:justify-start"
+      className="pointer-events-none fixed top-[92px] left-1/2 z-30 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 md:top-[68px] md:left-24 md:translate-x-0 md:justify-start [&>*]:pointer-events-auto"
     >
       {!isOnline && (
         <div
           role="status"
           aria-live="polite"
           data-testid="offline-indicator"
-          className="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-950/95 px-3 py-2 text-xs font-extrabold text-amber-100 shadow-lg backdrop-blur-md"
+          className="flex items-center gap-2 rounded-full border border-amber-300/60 bg-amber-50/95 px-3 py-1.5 text-[11px] font-bold text-amber-900 shadow-sm backdrop-blur-md dark:border-amber-500/40 dark:bg-amber-950/95 dark:text-amber-100"
         >
           <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
           <span>وضع عدم الاتصال — الدروس والمنهجية محفوظة محلياً</span>
@@ -106,7 +106,7 @@ export function OfflineIndicator() {
           aria-live="polite"
           data-testid="sw-precache-progress-indicator"
           data-precache-phase={pwaState.precachePhase}
-          className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[11px] font-extrabold shadow-lg backdrop-blur-md transition-colors ${
+          className={`flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-[10px] font-bold shadow-sm backdrop-blur-md transition-colors duration-150 ${
             isCachingComplete
               ? 'border-emerald-500/35 bg-emerald-950/95 text-emerald-50'
               : isCachingPartial
@@ -125,8 +125,8 @@ export function OfflineIndicator() {
               aria-hidden="true"
             />
           ) : (
-            <CloudDownload
-              className="h-3.5 w-3.5 shrink-0 animate-pulse text-teal-300"
+              <CloudDownload
+              className="h-3.5 w-3.5 shrink-0 text-teal-300"
               aria-hidden="true"
             />
           )}
@@ -144,10 +144,10 @@ export function OfflineIndicator() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pwaState.precachePercent}
-              className="h-1 w-36 overflow-hidden rounded-full bg-white/15"
+              className="h-1 w-24 overflow-hidden rounded-full bg-white/15"
             >
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
+              className={`h-full rounded-full transition-all duration-150 ${
                   isCachingComplete
                     ? 'bg-emerald-400'
                     : isCachingPartial

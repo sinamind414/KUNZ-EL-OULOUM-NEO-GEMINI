@@ -71,6 +71,8 @@ import {
 import type { DomainId, ProgramChapterId } from '../data/nationalProgramData';
 import type { StudentLevelId } from '../lib/guidedFlow';
 import type { SubscriptionState } from '../lib/subscriptionEngine';
+import { isSubscriptionActive } from '../lib/subscriptionEngine';
+import type { FontScaleLevel } from '../lib/fontScaleMode';
 import { computeDomainProgressReport } from '../lib/takadoumiDomainProgress';
 import { TakadoumiDomainProgressPanel } from './TakadoumiDomainProgressPanel';
 import { CaptainSpeech } from './CaptainCoach';
@@ -153,6 +155,7 @@ import { buildCaptainEmotionalPulse } from '../lib/captainEmotionalEngine';
 import { useTakadoumiDashboardWorker } from '../hooks/useWorkerAnalytics';
 import { getStudentLevelInfo } from '../lib/studentLevel';
 import { StudentLevelRoadmapCard } from './StudentLevelRoadmapCard';
+import { TakadoumiSettingsDrawer } from './TakadoumiSettingsDrawer';
 
 export type TakadoumiSection =
   | 'hub'
@@ -193,6 +196,20 @@ interface TakadoumiViewProps {
   onOpenWeakGradeDiagnostic?: () => void;
   onOpenSeasonalSprint?: (tab?: 'seasons' | 'sprint10') => void;
   onSetManualCurrentDay?: (day: number, syncCompletedDays: boolean) => void;
+  /** Passe 2 — tiroir Paramètres de تقدّمي (thème, police, série, accès). */
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
+  fontScaleLevel?: FontScaleLevel;
+  onSetFontScaleLevel?: (level: FontScaleLevel) => void;
+  streakVisible?: boolean;
+  onSetStreakVisible?: (visible: boolean) => void;
+  onOpenSubscriptionSettings?: () => void;
+  onOpenStorageSettings?: () => void;
+  onOpenReminderSettings?: () => void;
+  nightOwlEnabled?: boolean;
+  onToggleNightOwl?: () => void;
+  absoluteFocusEnabled?: boolean;
+  onToggleAbsoluteFocus?: () => void;
 }
 
 const TIME_RANGES: { id: StatsTimeRange; labelAr: string }[] = [
@@ -249,6 +266,19 @@ export function TakadoumiView({
   onOpenWeakGradeDiagnostic,
   onOpenSeasonalSprint,
   onSetManualCurrentDay,
+  theme = 'light',
+  onToggleTheme,
+  fontScaleLevel = 'normal',
+  onSetFontScaleLevel,
+  streakVisible,
+  onSetStreakVisible,
+  onOpenSubscriptionSettings,
+  onOpenStorageSettings,
+  onOpenReminderSettings,
+  nightOwlEnabled = false,
+  onToggleNightOwl,
+  absoluteFocusEnabled = false,
+  onToggleAbsoluteFocus,
 }: TakadoumiViewProps) {
   const [activeSection, setActiveSection] = useState<TakadoumiSection>('hub');
   const [progressTab, setProgressTab] = useState<'methodology' | 'domains'>('methodology');
@@ -269,6 +299,12 @@ export function TakadoumiView({
   const [adminFeedbackAr, setAdminFeedbackAr] = useState<string | null>(null);
   // VAGUE 4 (v4-3) — Coupe mobile : détails du hub repliés par défaut.
   const [hubDetailsOpen, setHubDetailsOpen] = useState(false);
+  // Passe 2 — tiroir Paramètres (engrenage en haut du hub).
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const streakVisibleEffective = streakVisible ?? true;
+  const settingsSubscriptionActive = subscriptionState
+    ? isSubscriptionActive(subscriptionState)
+    : false;
   const titleTapRef = useRef<{ count: number; lastAt: number }>({ count: 0, lastAt: 0 });
 
   // VAGUE 4 (v4-2.3) — Défense en profondeur : le panneau admin caché n'existe
@@ -527,6 +563,8 @@ export function TakadoumiView({
               radarAverage={hubAverage}
               radarDelta={hubOverallDelta}
               streakDays={methodoState.streak_days}
+              streakVisible={streakVisibleEffective}
+              onOpenSettings={() => setSettingsOpen(true)}
               hasRecordedSession={hasSession}
               onShare={onOpenShareCard}
               onTitleTap={handleSecretTitleTap}
@@ -1001,7 +1039,8 @@ export function TakadoumiView({
 
               {secondaryToolsOpen && (
                 <div className="space-y-3 border-t border-stone-100 p-4 dark:border-slate-800">
-                  {/* Streak Shield + Sprint 10d */}
+                  {/* Streak Shield + Sprint 10d — masqué si la série est cachée (Passe 2) */}
+                  {streakVisibleEffective && (
                   <div
                     data-testid="takadoumi-streak-shield-card"
                     className="flex flex-wrap items-center justify-between gap-2"
@@ -1027,7 +1066,7 @@ export function TakadoumiView({
                           saveStreakShieldState(next);
                           setStreakShield(next);
                         }}
-                        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-extrabold transition-colors disabled:cursor-not-allowed disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-500 dark:disabled:border-slate-700 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 ${
                           streakShield.armed && streakShield.availableCount > 0
                             ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-200'
                             : 'border-stone-200 bg-stone-50 text-stone-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
@@ -1050,6 +1089,7 @@ export function TakadoumiView({
                       )}
                     </div>
                   </div>
+                  )}
 
                   {/* Today Checklist */}
                   {todayChecklistItems.length > 0 && (
@@ -1793,8 +1833,9 @@ export function TakadoumiView({
               </p>
             </div>
 
+            {streakVisibleEffective && (
             <div className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between text-xs font-bold text-stone-500 dark:text-slate-400">
+              <div className="flex items-center justify-between text-xs font-bold text-stone-600 dark:text-slate-300">
                 <span>السلسلة والانضباط</span>
                 <Flame className="h-4 w-4 text-orange-500" aria-hidden="true" />
               </div>
@@ -1806,10 +1847,11 @@ export function TakadoumiView({
                   يوم متتالي
                 </span>
               </div>
-              <p className="mt-1 text-xs text-stone-500 tabular-nums dark:text-slate-400">
+              <p className="mt-1 text-xs text-stone-600 tabular-nums dark:text-slate-300">
                 مجموع الأيام النشطة: {methodoState.total_active_days}
               </p>
             </div>
+            )}
           </div>
 
           <CaptainSpeech
@@ -1915,6 +1957,7 @@ export function TakadoumiView({
               studentName={activeGamification.studentName}
               weeklyXp={activeGamification.weeklyXp}
               streakDays={methodoState.streak_days}
+              hideStreak={!streakVisibleEffective}
               onChangeWilaya={(code) => onChangeWilaya?.(code)}
               onChangeStudentName={(name) => onChangeStudentName?.(name)}
             />
@@ -2106,6 +2149,27 @@ export function TakadoumiView({
           )}
 
         </div>
+      )}
+
+      {/* Passe 2 — tiroir Paramètres unifié (engrenage du hub تقدّمي) */}
+      {settingsOpen && onToggleTheme && onSetFontScaleLevel && onSetStreakVisible && (
+        <TakadoumiSettingsDrawer
+          theme={theme}
+          onToggleTheme={onToggleTheme}
+          fontScaleLevel={fontScaleLevel}
+          onSetFontScaleLevel={onSetFontScaleLevel}
+          streakVisible={streakVisibleEffective}
+          onSetStreakVisible={onSetStreakVisible}
+          subscriptionActive={settingsSubscriptionActive}
+          onOpenSubscription={onOpenSubscriptionSettings}
+          onOpenStorage={onOpenStorageSettings}
+          onOpenReminders={onOpenReminderSettings}
+          nightOwlEnabled={nightOwlEnabled}
+          onToggleNightOwl={onToggleNightOwl}
+          absoluteFocusEnabled={absoluteFocusEnabled}
+          onToggleAbsoluteFocus={onToggleAbsoluteFocus}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
     </div>
   );

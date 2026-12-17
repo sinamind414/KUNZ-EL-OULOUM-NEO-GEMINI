@@ -643,13 +643,6 @@ export function MethodologyLabPanel({
               </div>
             )}
 
-            {/* Visual Experimental Graph / Gel / Oscilloscope + Zoomable Plate */}
-            <ManhadjiyaVisualDocumentCard
-              bundle={getMethodologyLabVisual(currentExercise.id)}
-              compact
-              testId="lab-exercise-visual-doc"
-            />
-
             {/* Interactive Active Reading Box OR Classic Static Text Box (when skipped) */}
             {activeReadingExercise && !readingProgress.skipHighlighting ? (
               <ActiveReadingHighlighter
@@ -677,6 +670,13 @@ export function MethodologyLabPanel({
                 onReset={handleResetActiveReading}
                 keyDataPointsAr={currentExercise.keyDataPointsAr}
                 textTestId="lab-short-text"
+                betweenPromptAndConsigne={
+                  <ManhadjiyaVisualDocumentCard
+                    bundle={getMethodologyLabVisual(currentExercise.id)}
+                    compact
+                    testId="lab-exercise-visual-doc"
+                  />
+                }
               />
             ) : (
               <>
@@ -718,6 +718,13 @@ export function MethodologyLabPanel({
                     ))}
                   </div>
                 </div>
+
+                {/* Visual Experimental Graph / Gel / Oscilloscope + Zoomable Plate */}
+                <ManhadjiyaVisualDocumentCard
+                  bundle={getMethodologyLabVisual(currentExercise.id)}
+                  compact
+                  testId="lab-exercise-visual-doc"
+                />
 
                 {/* Clear BAC Consigne */}
                 <div className="flex items-start gap-2 rounded-xl border border-teal-200/80 bg-teal-50/60 px-3 py-2.5 dark:border-teal-500/30 dark:bg-teal-500/10">

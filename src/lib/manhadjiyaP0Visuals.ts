@@ -24,6 +24,7 @@ export type P0CustomGraphId =
   | 'ttx_oscilloscope'
   | 'tetanus_serum_protocol'
   | 'morphine_cocaine_oscilloscope'
+  | 'morphine_pain_synapse'
   | 'glucobay_enzyme_curve'
   | 'unc13_synapse_bars'
   | 'tassiline_synapse_bars'
@@ -65,7 +66,7 @@ export const MORAFIK_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> = {
   },
   'morafik-s1-e2': {
     id: 'morafik-s1-e2',
-    figureLabelAr: 'الوثيقتان (1 و 2) · تسجيلات أوسيلوسكوب ومشبك الدوبامين',
+    figureLabelAr: 'الوثيقتان (1 و 2) · تسجيلات راسم الاهتزاز المهبطي ومشبك الدوبامين',
     titleAr: 'تأثير المورفين والكوكايين على تواتر كمونات العمل في ع3 و ع5 و ع6',
     captionAr: 'استخرج التغير في تواتر كمونات العمل في كل عصبون وقارنه مع الحالة الشاهدة قبل الاستنتاج.',
     customGraphId: 'morphine_cocaine_oscilloscope',
@@ -210,7 +211,7 @@ export const DAILY_MICRO_DRILL_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> 
   'avi-2': {
     id: 'avi-2',
     figureLabelAr: 'الوثيقة (2) · منحنى النشاط الإنزيمي (Vi) بدلالة درجة الحموضة pH',
-    titleAr: 'تغيّر السرعة الابتدائية (Vi) للإنزيم بين pH=2 و pH=7 و pH=11',
+    titleAr: 'تغيّر السرعة الابتدائية (Vi) للإنزيم بين pH=2 و pH=7 و pH=12',
     captionAr: 'لاحظ ذروة النشاط عند pH=7 وانخفاضه الحاد عند pH=2 قبل تصنيف العبارة.',
     drillGraphId: 'enzyme_ph_bell',
     plateIds: ['u3-enzyme-ph-exao'],
@@ -225,7 +226,7 @@ export const DAILY_MICRO_DRILL_VISUAL_MAP: Record<string, P0ExerciseVisualSpec> 
   },
   'avi-4': {
     id: 'avi-4',
-    figureLabelAr: 'الوثيقة (4) · تسجيل أوسيلوسكوب لليف عصبي بوجود سمّ TTX',
+    figureLabelAr: 'الوثيقة (4) · تسجيل راسم الاهتزاز المهبطي لليف عصبي بوجود سمّ TTX',
     titleAr: 'الكمون الغشائي لليف عصبي بعد تنبيه فعّال في الحالة الشاهدة وبوجود TTX',
     captionAr: 'لاحظ اختفاء كمون العمل وبقاء الكمون ثابتاً عند 70- mV بوجود سمّ TTX.',
     customGraphId: 'ttx_oscilloscope',

@@ -11,6 +11,8 @@ export interface SilverActionVerb {
   id: string;
   order: number;
   verbAr: string;
+  /** Libellé court mobile (pastilles, 2-3 mots max). La fiche garde `verbAr` complet. */
+  shortLabel?: string;
   verbFr: string;
   category: SilverTaskCategory;
   categoryLabelAr: string;
@@ -26,6 +28,8 @@ export interface SilverMethodologyPillar {
   id: string;
   order: number;
   titleAr: string;
+  /** Libellé court mobile (pastille, 2-3 mots max). */
+  shortLabel: string;
   subtitleAr: string;
   summaryAr: string;
   keyPointsAr: string[];
@@ -44,6 +48,8 @@ export interface SilverComplexBlueprint {
   exerciseType: 'reasoning' | 'approach';
   exerciseTypeLabelAr: string;
   titleAr: string;
+  /** Libellé court mobile (pastille, 2-3 mots max). */
+  shortLabel: string;
   scenarioSummaryAr: string;
   parts: Array<{
     partLabelAr: string;
@@ -71,6 +77,8 @@ export interface SilverSolvedTopic {
   topicNumAr: string;
   streamAr: string;
   titleAr: string;
+  /** Libellé court mobile (contrôle segmenté : « الموضوع 1 » …). */
+  shortLabel: string;
   exercises: SilverSolvedExercise[];
 }
 
@@ -268,6 +276,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-09-schema-bilan-chart',
     order: 9,
     verbAr: 'أنجز مخططاً (تحصيلياً / وظيفياً)',
+    shortLabel: 'مخطط تحصيلي/وظيفي',
     verbFr: 'Réaliser un organigramme / schéma bilan',
     category: 'simple',
     categoryLabelAr: 'مهمة بسيطة (أو الجزء 3 في المسعى)',
@@ -290,6 +299,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-10-schema-fonctionnel',
     order: 10,
     verbAr: 'أنجز رسماً تخطيطياً وظيفياً',
+    shortLabel: 'رسم تخطيطي وظيفي',
     verbFr: 'Schématiser (schéma fonctionnel)',
     category: 'simple',
     categoryLabelAr: 'مهمة بسيطة (أو الجزء 3 في المسعى)',
@@ -312,6 +322,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-11-schema-interpretatif',
     order: 11,
     verbAr: 'أنجز رسماً تخطيطياً تفسيرياً',
+    shortLabel: 'رسم تخطيطي تفسيري',
     verbFr: 'Schématiser (schéma interprétatif)',
     category: 'simple',
     categoryLabelAr: 'مهمة بسيطة (أو الجزء 3 في المسعى)',
@@ -356,6 +367,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-13-comparer',
     order: 13,
     verbAr: 'قارن (والتحليل المقارن)',
+    shortLabel: 'قارن',
     verbFr: 'Comparer / Analyse comparative',
     category: 'simple',
     categoryLabelAr: 'بسيطة (ظواهر) أو مركّبة (تحليل مقارن)',
@@ -419,6 +431,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-16-expliquer',
     order: 16,
     verbAr: 'اشرح / وضّح / بيّن',
+    shortLabel: 'اشرح / وضّح',
     verbFr: 'Expliquer / Montrer / Mettre en évidence',
     category: 'simple',
     categoryLabelAr: 'بسيطة (مباشرة) أو مركّبة (تعليمة مفتوحة)',
@@ -548,6 +561,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-22-probleme-scientifique',
     order: 22,
     verbAr: 'صياغة مشكل علمي',
+    shortLabel: 'مشكل علمي',
     verbFr: 'Formuler un problème scientifique',
     category: 'complex',
     categoryLabelAr: 'مهمة مركّبة (تعليمة مفتوحة)',
@@ -569,6 +583,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-23-hypothese',
     order: 23,
     verbAr: 'اقترح فرضية (أو فرضيات)',
+    shortLabel: 'فرضية',
     verbFr: 'Proposer une / des hypothèse(s)',
     category: 'complex',
     categoryLabelAr: 'مهمة مركّبة (الجزء 1 من المسعى العلمي)',
@@ -591,6 +606,7 @@ export const SILVER_ACTION_VERBS: SilverActionVerb[] = [
     id: 'verb-24-valider-hypothese',
     order: 24,
     verbAr: 'التحقق من صحة الفرضية / المصادقة',
+    shortLabel: 'المصادقة',
     verbFr: 'Vérifier / Valider les hypothèses',
     category: 'complex',
     categoryLabelAr: 'مهمة مركّبة (الجزء 2 من المسعى العلمي)',
@@ -662,6 +678,7 @@ export const SILVER_METHODOLOGY_PILLARS: SilverMethodologyPillar[] = [
     id: 'pillar-1-old-vs-new',
     order: 1,
     titleAr: 'التعليمات المغلقة مقابل التعليمات المفتوحة (المهمات المركّبة)',
+    shortLabel: 'مغلقة / مفتوحة',
     subtitleAr: 'جوهر المنهجية الحديثة في البكالوريا',
     summaryAr:
       'انتقل البكالوريا من أسئلة مجزّأة ومباشرة (تعليمات مغلقة تقود التلميذ خطوة بخطوة) إلى تعليمات مفتوحة ومهمات مركّبة تتطلب من التلميذ نفسه اختيار الإستراتيجية المناسبة واستغلال كل الأشكال قبل الإجابة.',
@@ -693,6 +710,7 @@ export const SILVER_METHODOLOGY_PILLARS: SilverMethodologyPillar[] = [
     id: 'pillar-2-exam-blueprint',
     order: 2,
     titleAr: 'هيكلة موضوع البكالوريا وتوزيع التنقيط والوقت',
+    shortLabel: 'هيكلة الموضوع',
     subtitleAr: 'شعبة علوم تجريبية (5 + 7 + 8 ن) وشعبة رياضيات (6–8 + 12–14 ن)',
     summaryAr:
       'يُبنى موضوع البكالوريا وفق هيكلة رسمية مضبوطة تقيس 3 كفاءات متدرجة: استرجاع المعارف (التمرين 1)، الاستدلال العلمي (التمرين 2)، والمسعى العلمي (التمرين 3).',
@@ -725,6 +743,7 @@ export const SILVER_METHODOLOGY_PILLARS: SilverMethodologyPillar[] = [
     id: 'pillar-3-context-keywords',
     order: 3,
     titleAr: 'سياق التمرين وتفكيك الكلمات المفتاحية (Les mots clés)',
+    shortLabel: 'الكلمات المفتاحية',
     subtitleAr: 'كيف تقتنص «هدف التمرين» قبل النظر إلى الأسئلة؟',
     summaryAr:
       'سياق التمرين (المقدمة في أعلى التمرين) ليس للزينة! فهو يحتوي على الوحدة المعنية، المعطيات الأولية، و«هدف التمرين» الذي يطابق تماماً المشكل العلمي المطروح.',
@@ -740,6 +759,7 @@ export const SILVER_METHODOLOGY_PILLARS: SilverMethodologyPillar[] = [
     id: 'pillar-4-reasoning-vs-approach',
     order: 4,
     titleAr: 'الفرق بين الاستدلال العلمي والمسعى العلمي + الفارق بين الرسمين',
+    shortLabel: 'استدلال / مسعى',
     subtitleAr: 'الخطوات الخمس للمسعى العلمي وجدول التفريق الذهبي للرسومات',
     summaryAr:
       'الاستدلال العلمي يركز على استخراج المعلومات من الوثائق والربط المنطقي لتفسير ظاهرة دون شرط اقتراح فرضيات؛ أما المسعى العلمي فيمر بدورة البحث العلمي الكاملة من الملاحظة إلى المصادقة والتركيب.',
@@ -780,6 +800,7 @@ export const SILVER_COMPLEX_BLUEPRINTS: SilverComplexBlueprint[] = [
     exerciseType: 'reasoning',
     exerciseTypeLabelAr: 'تمرين استدلال علمي (7 نقاط)',
     titleAr: 'النموذج 1: استدلال علمي — وثيقة متعددة الأشكال بتعليمة مفتوحة واحدة',
+    shortLabel: 'استدلال 1',
     scenarioSummaryAr:
       'يعرض التمرين في الجزء 1 وثيقة ذات شكلين (أ، ب) مع تعليمة مفتوحة واحدة («وضّح / بيّن»)، ثم في الجزء 2 وثيقة أخرى (أ، ب، ج) لشرح الآلية الدقيقة.',
     parts: [
@@ -810,6 +831,7 @@ export const SILVER_COMPLEX_BLUEPRINTS: SilverComplexBlueprint[] = [
     exerciseType: 'reasoning',
     exerciseTypeLabelAr: 'تمرين استدلال علمي (7 نقاط)',
     titleAr: 'النموذج 2: استدلال علمي متدرّج (مقارنة سلالتين أو حالتين مرضية وسليمة)',
+    shortLabel: 'استدلال 2',
     scenarioSummaryAr:
       'تُقدَّم مقارنة بين شخص سليم وشخص مريض (أو سلالة برية وأخرى طافرة) عبر معطيات فيزيولوجية ثم تتابعات وراثية (Anagène) ثم بنية فراغية.',
     parts: [
@@ -840,6 +862,7 @@ export const SILVER_COMPLEX_BLUEPRINTS: SilverComplexBlueprint[] = [
     exerciseType: 'approach',
     exerciseTypeLabelAr: 'تمرين مسعى علمي (8 نقاط)',
     titleAr: 'النموذج 3: مسعى علمي كامل (اقتراح فرضيات ← مصادقة ← مخطط/رسم تركيبي)',
+    shortLabel: 'مسعى 3',
     scenarioSummaryAr:
       'الهيكلة الأكثر شيوعاً في التمرين الثالث من البكالوريا (3 أجزاء): رصد ظاهرة وطرح فرضيات، ثم التحقق من صحتها بوثائق تجريبية، ثم حوصلة تركيبية.',
     parts: [
@@ -881,6 +904,7 @@ export const SILVER_COMPLEX_BLUEPRINTS: SilverComplexBlueprint[] = [
     exerciseType: 'approach',
     exerciseTypeLabelAr: 'تمرين مسعى علمي (8 نقاط)',
     titleAr: 'النموذج 4: مسعى علمي بتعليمتين في الجزء الأول (استغلال أولاً ثم فرضية منفصلة)',
+    shortLabel: 'مسعى 4',
     scenarioSummaryAr:
       'في بعض مواضيع البكالوريا (مثل باك 2022 الميثان) يُقسَّم الجزء الأول إلى تعليمتين: (1) حلّل/استخرج من الوثيقة 1، ثم (2) اقترح فرضية.',
     parts: [
@@ -915,6 +939,7 @@ export const SILVER_SOLVED_TOPICS_3AS: SilverSolvedTopic[] = [
     id: 'topic-05-math-3as',
     topicNumAr: 'الموضوع النموذجي 1',
     streamAr: '3 ثانوي رياضيات',
+    shortLabel: 'الموضوع 1',
     titleAr: 'الشيفرة الوراثية (Anagène) + ثلاثية الصبغي 21 وبروتين DSCR1',
     exercises: [
       {
@@ -967,6 +992,7 @@ export const SILVER_SOLVED_TOPICS_3AS: SilverSolvedTopic[] = [
     id: 'topic-06-se-3as',
     topicNumAr: 'الموضوع النموذجي 2',
     streamAr: '3 ثانوي علوم تجريبية',
+    shortLabel: 'الموضوع 2',
     titleAr: 'البنية الفراغية للجسم المضاد + جيبيريلين البازلاء + طحلب الأسيتابولاريا',
     exercises: [
       {
@@ -1037,6 +1063,7 @@ export const SILVER_SOLVED_TOPICS_3AS: SilverSolvedTopic[] = [
     id: 'topic-07-se-3as',
     topicNumAr: 'الموضوع النموذجي 3',
     streamAr: '3 ثانوي علوم تجريبية',
+    shortLabel: 'الموضوع 3',
     titleAr: 'الميوغلوبين + فيروس كورونا والكلوروكين (ACE2/TMPRSS2) + مرض التاج الدرني',
     exercises: [
       {
@@ -1175,6 +1202,11 @@ export function getSilverMethodologyStats() {
     ),
     totalGoldenRules: SILVER_GOLDEN_EXAM_RULES.length,
   };
+}
+
+/** Libellé court pour les pastilles mobiles (numéro + verbe arabe, sans sous-titre ni traduction). */
+export function getSilverVerbShortLabelAr(verb: SilverActionVerb): string {
+  return verb.shortLabel ?? verb.verbAr;
 }
 
 export function filterSilverVerbs(

@@ -30,6 +30,8 @@ import {
   resolveSubscriptionBoot,
   buildLocalProofFromApkSnapshot,
   classifyServerRejectionReason,
+  BOOT_STATUS_MESSAGES_AR,
+  type BootResolution,
   type LocalSignedLicenseProof,
   type ServerEntitlementProbe,
   type SubscriptionBootStatus,
@@ -109,8 +111,13 @@ export function useSubscriptionGuard({
    * BOOT SEQUENCE — runs exactly once at React boot.
    *
    * 1. Verify the local Ed25519 signed, device-bound APK license (100% offline).
-   * 2. Probe the backend for a live server-verified entitlement.
-   * 3. Resolve the outcome through the pure `resolveSubscriptionBoot` machine.
+   * 2. PATCH beta-rc2 Lot 6 : si la preuve locale tranche déjà (valide ou
+   *    expirée), publier IMMÉDIATEMENT les droits locaux vérifiés
+   *    (`active_offline`/`expired`) SANS attendre la sonde serveur ; la sonde
+   *    tourne ensuite en arrière-plan et ne peut que confirmer, expirer ou
+   *    révoquer explicitement — jamais purger sur timeout.
+   * 3. Sinon (aucune preuve locale), sonde serveur attendue puis résolution
+   *    unique (comportement historique préservé).
    *
    * A network error NEVER downgrades to a revocation and NEVER purges the vault.
    */
@@ -156,10 +163,34 @@ export function useSubscriptionGuard({
         localProof = null;
       }
 
-      // --- 2. BACKEND PROBE (best effort, never blocks the boot) ----------
-      let serverProbe: ServerEntitlementProbe = { outcome: 'skipped' };
-      const token = getInMemoryEntitlementToken();
-      if (token) {
+      // --- Publication d'une résolution (état + persistance + purge éventuelle).
+      const publish = (resolution: BootResolution) => {
+        // An expired local proof without any usable server verdict must land on
+        // `expired`, never on a generic free/network state.
+        const finalResolution =
+          resolution.status === 'free' && localProofExpired
+            ? {
+                ...resolution,
+                status: 'expired' as SubscriptionBootStatus,
+                reason: 'license_expired',
+                messageAr:
+                  'انتهت صلاحية الاشتراك — تم قفل الوحدات المدفوعة. الوحدات 1 إلى 3 مجانية دائماً.',
+              }
+            : resolution;
+
+        setBootStatus(finalResolution.status);
+        setBootMessageAr(finalResolution.messageAr);
+        setSubscriptionState(finalResolution.state);
+        saveSubscriptionState(finalResolution.state);
+
+        // The vault is wiped ONLY on an explicit backend-confirmed revocation.
+        if (finalResolution.shouldPurgeVault) {
+          onEntitlementDroppedRef.current?.(finalResolution.state);
+        }
+      };
+
+      // Sonde serveur factorisée (utilisée en attente OU en arrière-plan).
+      const probeServer = async (token: string): Promise<ServerEntitlementProbe> => {
         try {
           const verdict = await validateSubscriptionTokenOnServer({
             token,
@@ -167,53 +198,76 @@ export function useSubscriptionGuard({
             targetDomainId: 'd2',
             preserveOfflineGrantsOnNetworkError: true,
           });
-          if (cancelled) return;
-
           if (verdict.valid) {
-            serverProbe = { outcome: 'valid', state: verdict.state };
-          } else {
-            // A rejection is classified strictly: only an EXPLICIT revocation
-            // may ever purge the vault. Timeouts, network errors and unknown
-            // refusals all preserve the student's local rights.
-            serverProbe = classifyServerRejectionReason(verdict.reason);
+            return { outcome: 'valid', state: verdict.state };
           }
+          // A rejection is classified strictly: only an EXPLICIT revocation
+          // may ever purge the vault. Timeouts, network errors and unknown
+          // refusals all preserve the student's local rights.
+          return classifyServerRejectionReason(verdict.reason);
         } catch {
-          if (cancelled) return;
-          serverProbe = { outcome: 'network_unavailable', reason: 'network_error' };
+          return { outcome: 'network_unavailable', reason: 'network_error' };
         }
+      };
+
+      // --- 2. PATCH beta-rc2 Lot 6 : droits locaux publiés IMMÉDIATEMENT ----
+      // La preuve locale tranche déjà : ne pas la faire attendre la sonde.
+      if (localProof || localProofExpired) {
+        publish(
+          resolveSubscriptionBoot({
+            localProof,
+            serverProbe: { outcome: 'skipped' },
+            betaExpiryMs: BETA_ACCESS_EXPIRES_AT_MS,
+          }),
+        );
+        if (cancelled) return;
+
+        const token = getInMemoryEntitlementToken();
+        if (token) {
+          // Sonde en arrière-plan : confirmer / expirer / révoquer explicitement.
+          // network_unavailable ou skipped => on conserve les droits locaux publiés
+          // (jamais de purge sur timeout).
+          void (async () => {
+            const probe = await probeServer(token);
+            if (cancelled) return;
+            if (probe.outcome === 'valid') {
+              publish({
+                status: 'active_online',
+                state: probe.state,
+                shouldPurgeVault: false,
+                preserveLocalRights: true,
+                messageAr: BOOT_STATUS_MESSAGES_AR.active_online,
+              });
+            } else if (probe.outcome === 'revoked' || probe.outcome === 'expired') {
+              publish(
+                resolveSubscriptionBoot({
+                  localProof,
+                  serverProbe: probe,
+                  betaExpiryMs: BETA_ACCESS_EXPIRES_AT_MS,
+                }),
+              );
+            }
+          })();
+        }
+        return;
       }
+
+      // --- 2bis. Aucune preuve locale : sonde attendue (comportement historique).
+      const token = getInMemoryEntitlementToken();
+      const serverProbe: ServerEntitlementProbe = token
+        ? await probeServer(token)
+        : { outcome: 'skipped' };
 
       if (cancelled) return;
 
       // --- 3. PURE RESOLUTION ----------------------------------------------
-      const resolution = resolveSubscriptionBoot({
-        localProof,
-        serverProbe,
-        betaExpiryMs: BETA_ACCESS_EXPIRES_AT_MS,
-      });
-
-      // An expired local proof without any usable server verdict must land on
-      // `expired`, never on a generic free/network state.
-      const finalResolution =
-        resolution.status === 'free' && localProofExpired
-          ? {
-              ...resolution,
-              status: 'expired' as SubscriptionBootStatus,
-              reason: 'license_expired',
-              messageAr:
-                'انتهت صلاحية الاشتراك — تم قفل الوحدات المدفوعة. الوحدات 1 إلى 3 مجانية دائماً.',
-            }
-          : resolution;
-
-      setBootStatus(finalResolution.status);
-      setBootMessageAr(finalResolution.messageAr);
-      setSubscriptionState(finalResolution.state);
-      saveSubscriptionState(finalResolution.state);
-
-      // The vault is wiped ONLY on an explicit backend-confirmed revocation.
-      if (finalResolution.shouldPurgeVault) {
-        onEntitlementDroppedRef.current?.(finalResolution.state);
-      }
+      publish(
+        resolveSubscriptionBoot({
+          localProof,
+          serverProbe,
+          betaExpiryMs: BETA_ACCESS_EXPIRES_AT_MS,
+        }),
+      );
     };
 
     void runBootSequence();
@@ -249,6 +303,17 @@ export function useSubscriptionGuard({
     setSettingsModal({
       isOpen: true,
       initialView: 'reminders',
+      requestedChapterId: null,
+    });
+  }, [onShowFloatingBubble]);
+
+  // Passe 2 — accès direct à l'écran « التخزين والأوفلاين » depuis le tiroir
+  // Paramètres de تقدّمي (la modale expose déjà la vue 'storage').
+  const handleOpenStorageSettings = useCallback(() => {
+    onShowFloatingBubble(null);
+    setSettingsModal({
+      isOpen: true,
+      initialView: 'storage',
       requestedChapterId: null,
     });
   }, [onShowFloatingBubble]);
@@ -361,6 +426,7 @@ export function useSubscriptionGuard({
     settingsModal,
     handleOpenSettings,
     handleOpenReminderSettings,
+    handleOpenStorageSettings,
     handleRequestUnlockChapter,
     handleCloseSettings,
     handleActivateSubscription,
