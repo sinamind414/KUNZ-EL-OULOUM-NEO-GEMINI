@@ -8,6 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Keyboard } from 'lucide-react';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppHeader } from './components/AppHeader';
+import { DailyCoachGuideCard } from './components/DailyCoachGuideCard';
 import {
   GuidedBottomActionBar,
   GuidedBreadcrumbBar,
@@ -23,6 +24,7 @@ import {
 } from './components/LazyFallbacks';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AppSessionProvider, useAppSession } from './context/AppSessionContext';
+import { useCoachDailyPlan } from './hooks/useCoachDailyPlan';
 import { useFocusModes } from './hooks/useFocusModes';
 import { useGamificationAndVictory } from './hooks/useGamificationAndVictory';
 import { useGuidedNavigation } from './hooks/useGuidedNavigation';
@@ -30,16 +32,22 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useLearningProgress } from './hooks/useLearningProgress';
 import { useNotificationsAndReminders } from './hooks/useNotificationsAndReminders';
 import { getAbsoluteFocusLabelAr } from './lib/absoluteFocusMode';
+import {
+  getCoachStepTaalamMode,
+  toTaalamUnitId,
+  type CoachPlanStep,
+} from './lib/coachProfile';
 import { recordActivityPaceSample } from './lib/dailyNotificationScheduler';
 import type { KeyboardShortcutAction } from './lib/keyboardShortcuts';
 import { getNightOwlSpotlightLabelAr } from './lib/nightOwlFocus';
 import { ROADMAP_DAYS, getNextDayToPlay } from './lib/methodoEngine';
-import { isSubscriptionActive } from './lib/subscriptionEngine';
+import { isChapterUnlocked, isSubscriptionActive } from './lib/subscriptionEngine';
 
 import {
   loadAppSplashScreen,
   loadCapitaineChatDrawer,
   loadCapitaineKunz,
+  loadCoachOnboardingWizard,
   loadCompletedUnitsSprintModal,
   loadDomainSelectionScreen,
   loadKeyboardShortcutsModal,
@@ -71,6 +79,7 @@ const NightOwlFocusOverlay = lazy(loadNightOwlFocusOverlay);
 const VictoryBurstOverlay = lazy(loadVictoryBurstOverlay);
 const AppSplashScreen = lazy(loadAppSplashScreen);
 const KeyboardShortcutsModal = lazy(loadKeyboardShortcutsModal);
+const CoachOnboardingWizard = lazy(loadCoachOnboardingWizard);
 const ActiveSession15MinModal = lazy(() =>
   import('./components/ActiveSession15MinModal').then((m) => ({
     default: m.ActiveSession15MinModal,
@@ -212,6 +221,49 @@ function KunzAppShell() {
     onScreenTransition: learning.refreshExtraReviewedChapters,
   });
 
+  // Coach Sina persistent profile + deterministic "مهمة اليوم" plan.
+  const coach = useCoachDailyPlan({
+    levelId: nav.studentLevel,
+    curriculumProgress: learning.curriculumProgress,
+    lessonSm2Store: learning.lessonSm2Store,
+  });
+
+  /**
+   * Routes a daily mission micro-step to the real app screen with the exact
+   * chapter preselected (lesson -> Lessons, methodo -> Manhadjiya loop,
+   * flashcards/qcm/recall/bac drill -> Taalam scoped to that chapter).
+   */
+  const handleStartCoachStep = useCallback(
+    (step: CoachPlanStep) => {
+      const { chapterId, domainId, action } = step.target;
+      if (!isChapterUnlocked(chapterId, subscription.subscriptionState)) {
+        subscription.handleRequestUnlockChapter(chapterId);
+        return;
+      }
+      if (action === 'lesson') {
+        nav.handleSelectLessonChapter(domainId, chapterId);
+        return;
+      }
+      if (action === 'methodo') {
+        nav.handleOpenManhadjiyaWorkspace('understand');
+        return;
+      }
+      const taalamMode = getCoachStepTaalamMode(action);
+      if (!taalamMode) return;
+      // Scope first so Taalam opens on the mission's unit, then launch the mode.
+      nav.handleChangeProgramScope({ domainId, chapterId });
+      nav.handleSelectTaalamLaunch(toTaalamUnitId(chapterId), taalamMode);
+    },
+    [
+      nav.handleSelectLessonChapter,
+      nav.handleOpenManhadjiyaWorkspace,
+      nav.handleChangeProgramScope,
+      nav.handleSelectTaalamLaunch,
+      subscription.subscriptionState,
+      subscription.handleRequestUnlockChapter,
+    ],
+  );
+
   useEffect(() => {
     registerOnEntitlementDropped(nav.clampToFreeScope);
   }, [registerOnEntitlementDropped, nav.clampToFreeScope]);
@@ -343,7 +395,8 @@ function KunzAppShell() {
       paperChallengeOpen ||
       weakGradeModalOpen ||
       seasonalModalOpen ||
-      jourJModalOpen,
+      jourJModalOpen ||
+      coach.onboardingOpen,
   );
   const chromeHidden = Boolean(
     focus.showSplash || focus.absoluteFocusState.enabled || anyModalOpen,
@@ -397,6 +450,10 @@ function KunzAppShell() {
           setShortcutsModalOpen((prev) => !prev);
           return;
         case 'escape_back':
+          if (coach.onboardingOpen) {
+            coach.closeOnboarding();
+            return;
+          }
           if (jourJModalOpen) {
             setJourJModalOpen(false);
             return;
@@ -465,6 +522,8 @@ function KunzAppShell() {
       paperChallengeOpen,
       activeSession15mOpen,
       shortcutsModalOpen,
+      coach.onboardingOpen,
+      coach.closeOnboarding,
       settingsModal.isOpen,
       gamification.shareModalOpen,
       gamification.closeShareModal,
@@ -550,6 +609,16 @@ function KunzAppShell() {
         {/* SCREEN 2: RUBRIQUE SELECTION */}
         {nav.flowStep === 'rubrique' && (
           <RubriqueSelectionScreen
+            headerSlot={
+              <DailyCoachGuideCard
+                plan={coach.plan}
+                completedStepIds={coach.completedStepIds}
+                onEditPlan={coach.openOnboarding}
+                onStartStep={handleStartCoachStep}
+                onToggleStep={coach.toggleStep}
+                onStartOnboarding={coach.openOnboarding}
+              />
+            }
             levelId={nav.studentLevel}
             onChangeLevel={nav.handleChangeStreamInline}
             programScope={nav.programScope}
@@ -1216,6 +1285,21 @@ function KunzAppShell() {
       )}
 
       <OfflineIndicator />
+
+      {/* Coach Sina onboarding wizard — first run (or "تعديل خطتي") only,
+          and only once the stream is chosen so the plan can be scoped. */}
+      {coach.onboardingOpen && !focus.showSplash && nav.flowStep !== 'level' && (
+        <AppErrorBoundary scopeLabelAr="إعداد خطة كوتش سينا">
+          <Suspense fallback={<OverlayChunkFallback labelAr="جاري تجهيز خطتك..." />}>
+            <CoachOnboardingWizard
+              open={coach.onboardingOpen}
+              initialProfile={coach.profile}
+              onComplete={coach.completeOnboarding}
+              onClose={coach.closeOnboarding}
+            />
+          </Suspense>
+        </AppErrorBoundary>
+      )}
 
       {focus.showSplash && (
         <Suspense

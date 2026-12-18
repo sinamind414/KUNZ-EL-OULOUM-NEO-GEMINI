@@ -2,7 +2,7 @@
 // 4-Screen Mechanical Guided Flow ("Zéro Scroll inutile"):
 // Screen 1: Level Selection -> Screen 2: Rubrique Selection (El Manhadjia #1 Priority) -> Screen 3: Domain/Axis Selection -> Screen 4: Focused Workspace.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -508,6 +508,8 @@ interface RubriqueSelectionScreenProps {
   onOpenReminderSettings?: () => void;
   onSnoozeDailyReminder?: (minutes: number) => void;
   onApplyDiagnosticResult?: (result: BacDiagnosticResult) => void;
+  /** Rendered above the status strip (e.g. Coach Sina "مهمة اليوم" card). */
+  headerSlot?: ReactNode;
 }
 
 export function RubriqueSelectionScreen({
@@ -538,6 +540,7 @@ export function RubriqueSelectionScreen({
   onOpenReminderSettings,
   onSnoozeDailyReminder,
   onApplyDiagnosticResult,
+  headerSlot,
 }: RubriqueSelectionScreenProps) {
   const level = getLevelConfig(levelId);
   const radarAvg = computeRadarAverageScore(methodoState.radar_scores);
@@ -714,6 +717,8 @@ export function RubriqueSelectionScreen({
       aria-label="اليوم — مهمة كوتش سينا اليومية"
       className="mx-auto max-w-3xl space-y-4 py-0.5"
     >
+      {headerSlot}
+
       {/* 0. Clean Calm Home Status Strip + Discreet Lessons & Share Access */}
       <div
         data-focus-hide="true"

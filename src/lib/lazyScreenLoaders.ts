@@ -83,6 +83,14 @@ export const loadKeyboardShortcutsModal = () =>
 export const loadAITutorView = () => import('../components/AITutorView');
 export const loadGlossaireCapitaine = () => import('../components/GlossaireCapitaine');
 
+// Coach Sina onboarding wizard (lazy: only needed on first run / on demand).
+// The "مهمة اليوم" home card is imported statically by App.tsx because it is the
+// very first thing rendered on the home screen and must exist offline.
+export const loadCoachOnboardingWizard = () =>
+  import('../components/CoachOnboardingWizard').then((m) => ({
+    default: m.CoachOnboardingWizard,
+  }));
+
 const screenPrefetcher = createChunkPrefetcher({
   domain: loadDomainSelectionScreen,
   lessons: loadLessonsView,
@@ -97,6 +105,7 @@ const screenPrefetcher = createChunkPrefetcher({
   aiTutor: loadAITutorView,
   glossary: loadGlossaireCapitaine,
   shortcuts: loadKeyboardShortcutsModal,
+  coachOnboarding: loadCoachOnboardingWizard,
 });
 
 export type PrefetchScreenKey = Parameters<typeof screenPrefetcher.prefetch>[0];
